@@ -3,12 +3,12 @@
 </p>
 
 <h1 align="center">LogoGlow</h1>
-<p align="center"><strong>Bring your MacBook Pro's illuminated Apple logo to life.</strong></p>
+<p align="center"><strong>Bring your MacBook Pro with PROLED's (MacBook Pro with touch screen) illuminated Apple logo to life.</strong></p>
 <p align="center">A native macOS menu bar lighting controller with customizable effects, audio-reactive lighting and smart automation.</p>
 <p align="center">
   <a href="#installation">Installation</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
 </p>
-<p align="center"><strong>v1.1.3</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+<p align="center"><strong>v1.1.3</strong> · macOS 27+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
 
 > **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v1.1.3 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
 
@@ -190,7 +190,7 @@ The controller preserves an already-applied brightness map through lid closure, 
 
 ## Audio privacy and permissions
 
-Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 14.2 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
+Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 27 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
 
 ## Music permission troubleshooting
 
