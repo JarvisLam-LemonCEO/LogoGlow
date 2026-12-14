@@ -3,10 +3,10 @@ set -euo pipefail
 cd "$(dirname "$0")"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-swiftc Sources/LightingCore.swift Sources/BeatDetector.swift Tests/main.swift -o "$TMP/portable-tests"
+swiftc Sources/LightingCore.swift Sources/MorseCode.swift Sources/BeatDetector.swift Tests/main.swift -o "$TMP/portable-tests"
 "$TMP/portable-tests"
 python3 Tests/test.py
 swiftc -frontend -parse Sources/*.swift
 bash -n build.sh package.sh
-python3 -c 'import plistlib; d=plistlib.load(open("Info.plist","rb")); assert d["CFBundleShortVersionString"]=="1.0.4"'
+python3 -c 'import plistlib; d=plistlib.load(open("Info.plist","rb")); assert d["CFBundleShortVersionString"]=="1.1.2"'
 echo "Portable validation passed. macOS SDK build and hardware checks are separate."

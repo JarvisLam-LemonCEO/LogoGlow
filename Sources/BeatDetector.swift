@@ -43,3 +43,17 @@ struct BeatDetector {
         return result
     }
 }
+
+// A successfully opened audio device is not proof of permission or signal.
+struct MusicSignalHealth {
+    var buffers: UInt64
+    var callbackAge: Double
+    var signalAge: Double
+    var peak: Double
+    enum State: Equatable { case waiting, noCallbacks, silent, receiving }
+    func state(elapsed: Double) -> State {
+        if buffers == 0 || callbackAge > 3 { return elapsed < 5 ? .waiting : .noCallbacks }
+        if signalAge > 3 { return elapsed < 5 ? .waiting : .silent }
+        return .receiving
+    }
+}

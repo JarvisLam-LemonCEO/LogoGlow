@@ -4,7 +4,7 @@ func clamp(_ x: Double, _ low: Double = 0, _ high: Double = 1) -> Double {
     x.isFinite ? min(high, max(low, x)) : low
 }
 enum PatternKind: String, Codable, CaseIterable, Identifiable {
-    case breathe = "Breathe", heartbeat = "Heartbeat", wave = "Wave", doublePulse = "Double pulse"
+    case breathe = "Breathe", heartbeat = "Heartbeat", wave = "Wave", doublePulse = "Double pulse", singlePulse = "Single pulse", ramp = "Slow rise", beacon = "Beacon", steady = "Steady"
     var id: String { rawValue }
     func sample(_ phase: Double) -> Double {
         let p = phase.isFinite ? phase - floor(phase) : 0
@@ -13,6 +13,12 @@ enum PatternKind: String, Codable, CaseIterable, Identifiable {
         case .heartbeat: return max(exp(-pow((p-0.19)/0.07,2)),0.68*exp(-pow((p-0.39)/0.08,2)))
         case .wave: return pow((1-cos(4*Double.pi*p))/2,0.75)
         case .doublePulse: return max(exp(-pow((p-0.18)/0.09,4)),exp(-pow((p-0.48)/0.09,4)))
+        case .singlePulse: return pow(max(0, sin(Double.pi*p)), 6)
+        case .ramp:
+            let u = p < 0.75 ? p/0.75 : (1-p)/0.25
+            return u*u*(3-2*u)
+        case .beacon: return min(1, 2.2*pow(max(0,sin(Double.pi*p)), 2))
+        case .steady: return 1
         }
     }
 }
@@ -26,14 +32,17 @@ struct LightingPreset: Codable, Identifiable {
     var minimum: Double
     var period: Double
     var intensity: Double
-    var valid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
+    var patternPeak: Double? = nil
+    var morseMessage: String? = nil
+    var morseUnit: Double? = nil
+    var morseRepeat: Bool? = nil
+    var valid: Bool { (patternPeak.map { (0.05...1).contains($0) } ?? true) && (morseMessage.map { MorseMessage($0) != nil } ?? true) && (morseUnit.map { (0.60...1.50).contains($0) } ?? true) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
 }
-enum SmartRule: String { case critical = "Critical battery", quiet = "Quiet hours", low = "Low battery", agent = "Agent activity", charging = "Charging", normal = "Steady" }
-func smartRule(battery: Double?, plugged: Bool, hour: Int, quiet: Bool, agents: Bool, agentActive: Bool, charging: Bool) -> SmartRule {
+enum SmartRule: String { case critical = "Critical battery", quiet = "Quiet hours", low = "Low battery", charging = "Charging", normal = "Steady" }
+func smartRule(battery: Double?, plugged: Bool, hour: Int, quiet: Bool, charging: Bool) -> SmartRule {
     if !plugged, let battery, battery <= 0.05 { return .critical }
     if quiet && (hour >= 23 || hour < 7) { return .quiet }
     if !plugged, let battery, battery < 0.20 { return .low }
-    if agents && agentActive { return .agent }
     if charging && plugged { return .charging }
     return .normal
 }
@@ -72,4 +81,38 @@ struct LidArmGate {
         attempted = true
         return true
     }
+}
+
+// All levels are relative to the global brightness ceiling. A floor is a fraction of the chosen peak.
+func customPatternLevel(kind: PatternKind, elapsed: Double, cycle: Double, floor: Double, peak: Double) -> Double {
+    let period = clamp(cycle,2,15), low = clamp(floor,0.02,1), high = clamp(peak,0.05,1)
+    return high*(low+(1-low)*kind.sample(elapsed/period))
+}
+func notificationAge(now: Double, updated: Double, duration: Double, ttl: Double) -> Double? {
+    let age = now-updated
+    guard age.isFinite, age >= 0, age < min(clamp(duration,2,20),ttl) else { return nil }
+    return age
+}
+// A request may occur once per process. Failure blocks automatic stream restarts;
+// an explicit retry checks current access but never prompts again in that process.
+struct MusicAccessGate {
+    private(set) var blocked = false
+    mutating func failed() { blocked=true }
+    mutating func retry() { blocked=false }
+}
+
+// Use the built-in screen's normalized brightness as the logo ceiling.
+// Keep the last valid sample across transient read failures. The saved manual
+// brightness is never changed. Lid closure and disabling the rule clear it.
+struct ScreenFollowGate {
+    private(set) var level: Double? = nil
+    private(set) var dark = false
+    mutating func update(enabled: Bool, lidClosed: Bool, brightness: Double?) {
+        guard enabled, !lidClosed else { level = nil; dark = false; return }
+        guard let brightness, brightness.isFinite, (0...1).contains(brightness) else { return }
+        level = brightness
+        if dark { if brightness >= 0.02 { dark = false } }
+        else if brightness <= 0.005 { dark = true }
+    }
+    func effective(manual: Double) -> Double { dark ? 0 : (level ?? clamp(manual)) }
 }

@@ -13,11 +13,20 @@ class Helpers(unittest.TestCase):
         self.run_script('logoglowctl.py','brightness','101',ok=False); self.assertEqual(json.loads(path.read_text()),data)
         self.run_script('logoglowctl.py','signal','progress','0.42','--ttl','90'); self.assertEqual(json.loads(path.with_name('progress.json').read_text())['value'],0.42)
         self.run_script('logoglowctl.py','signal','meeting','nan',ok=False)
-    def test_agents(self):
+    def test_legacy_cleanup(self):
+        import shlex
         for agent,relative in [('claude','.claude/settings.json'),('codex','.codex/hooks.json')]:
-            path=self.home/relative; path.parent.mkdir(exist_ok=True); original={'hooks':{'Stop':[{'hooks':[{'type':'command','command':'echo unrelated'}]}]},'other':'keep'}; path.write_text(json.dumps(original))
-            self.run_script('agents.py','connect',agent); data=json.loads(path.read_text()); self.assertEqual(data['other'],'keep'); self.assertIn(original['hooks']['Stop'][0],data['hooks']['Stop'])
-            self.run_script('agents.py','connect',agent); self.assertEqual(json.loads(path.read_text()),data)
-            self.run_script('agents.py','event',agent,'UserPromptSubmit',stdin=json.dumps({'session_id':'test','prompt':'secret'})); folder=self.home/'Library/Application Support/LogoGlow/Agents'; files=list(folder.glob(agent+'-*.json')); self.assertEqual(len(files),1); self.assertNotIn('secret',files[0].read_text())
-            self.run_script('agents.py','disconnect',agent); self.assertEqual(json.loads(path.read_text()),original); self.assertFalse(files[0].exists()); self.assertTrue(list(path.parent.glob(path.name+'.logoglow-backup-*')))
+            path=self.home/relative; path.parent.mkdir(exist_ok=True)
+            root=self.home/'Library/Application Support/LogoGlow/Agents'; root.mkdir(parents=True,exist_ok=True)
+            command=' '.join(map(shlex.quote,['/usr/bin/python3',str(root/'agents.py'),'event',agent]))+' Stop'
+            unrelated={'type':'command','command':'echo unrelated'}
+            old={'hooks':{'Stop':[{'hooks':[unrelated,{'type':'command','command':command}]}]},'other':'keep'}
+            path.write_text(json.dumps(old)); event=root/(agent+'-old.json'); event.write_text('{}')
+            r=subprocess.run(['python3',str(ROOT/'Migration/remove-legacy-agent-hooks.py'),agent],env=self.env,capture_output=True,text=True)
+            self.assertEqual(r.returncode,0,r.stderr)
+            self.assertEqual(json.loads(path.read_text()),{'hooks':{'Stop':[{'hooks':[unrelated]}]},'other':'keep'})
+            self.assertFalse(event.exists()); self.assertTrue(list(path.parent.glob(path.name+'.logoglow-backup-*')))
+    def test_morse_cli(self):
+        self.run_script('logoglowctl.py','mode','Morse Code')
+        self.run_script('logoglowctl.py','mode','Agents',ok=False)
 if __name__=='__main__': unittest.main()

@@ -16,12 +16,11 @@ print("Beat detector: peak=\(peak), silence=\(silence)")
 for kind in PatternKind.allCases {
     for i in -100...200 { let v=kind.sample(Double(i)/100); precondition(v.isFinite && (0...1).contains(v)) }
 }
-precondition(smartRule(battery:0.04,plugged:false,hour:1,quiet:true,agents:true,agentActive:true,charging:true) == .critical)
-precondition(smartRule(battery:0.9,plugged:true,hour:1,quiet:true,agents:true,agentActive:true,charging:true) == .quiet)
-precondition(smartRule(battery:0.19,plugged:false,hour:12,quiet:true,agents:true,agentActive:true,charging:true) == .low)
-precondition(smartRule(battery:0.9,plugged:true,hour:12,quiet:true,agents:true,agentActive:true,charging:true) == .agent)
-precondition(smartRule(battery:0.9,plugged:true,hour:12,quiet:true,agents:true,agentActive:false,charging:true) == .charging)
-precondition(smartRule(battery:nil,plugged:false,hour:12,quiet:true,agents:true,agentActive:false,charging:true) == .normal)
+precondition(smartRule(battery:0.04,plugged:false,hour:1,quiet:true,charging:true) == .critical)
+precondition(smartRule(battery:0.9,plugged:true,hour:1,quiet:true,charging:true) == .quiet)
+precondition(smartRule(battery:0.19,plugged:false,hour:12,quiet:true,charging:true) == .low)
+precondition(smartRule(battery:0.9,plugged:true,hour:12,quiet:true,charging:true) == .charging)
+precondition(smartRule(battery:nil,plugged:false,hour:12,quiet:true,charging:true) == .normal)
 let s=ExternalSignal(kind:"progress",value:0.5,updated:10,ttl:30)
 precondition(s.valid(at:20) && !s.valid(at:41) && !s.valid(at:9))
 let c=ControlCommand(id:"x",action:"mode",mode:"Steady",value:nil,updated:10)
@@ -70,3 +69,83 @@ gate.reset() // toggle off/on or actual reopen
 precondition(!gate.claim(eligible:true,helperIdle:false))
 precondition(gate.claim(eligible:true,helperIdle:true))
 print("Automatic lid arm gate and no silent lease renewal: PASS")
+
+// Exact International Morse units and message validation.
+let sos=MorseMessage("  sos  ")!
+precondition(sos.text == "SOS" && sos.notation == "... --- ...")
+precondition(sos.totalUnits == 34)
+let e=MorseMessage("E E")!
+precondition(e.segments == [.init(lit:true,units:1),.init(lit:false,units:7),.init(lit:true,units:1),.init(lit:false,units:7)])
+let a=MorseMessage("A")!
+precondition(a.segments == [.init(lit:true,units:1),.init(lit:false,units:1),.init(lit:true,units:3),.init(lit:false,units:7)])
+precondition(a.mark(at:0,unit:1,repeating:true))
+precondition(!a.mark(at:1,unit:1,repeating:true))
+precondition(a.mark(at:2,unit:1,repeating:true))
+precondition(!a.mark(at:5,unit:1,repeating:true))
+precondition(a.mark(at:12,unit:1,repeating:true))
+precondition(!a.mark(at:12,unit:1,repeating:false))
+precondition(!a.mark(at:0,unit:0.1,repeating:true))
+precondition(!a.mark(at:Double.nan,unit:1,repeating:true))
+precondition(MorseMessage("   ")==nil && MorseMessage("🙂")==nil && MorseMessage(String(repeating:"A",count:81))==nil)
+precondition(MorseMessage("Hello 123!")?.notation == ".... . .-.. .-.. --- / .---- ..--- ...-- -.-.--")
+var mp=p; mp.mode="Morse Code"; mp.morseMessage="SOS"; mp.morseUnit=0.75; mp.morseRepeat=false
+precondition(mp.valid); let md=try! JSONDecoder().decode(LightingPreset.self,from:JSONEncoder().encode(mp)); precondition(md.morseMessage == "SOS" && md.morseUnit == 0.75 && md.morseRepeat == false)
+mp.morseUnit=0.01; precondition(!mp.valid)
+print("Morse code encoding, letter/word gaps, repeat and speed limits, and presets: PASS")
+
+// Pattern controls: all styles stay within the chosen floor and peak.
+for kind in PatternKind.allCases {
+    for i in -100...200 {
+        let v=customPatternLevel(kind:kind,elapsed:Double(i)/10,cycle:4,floor:0.2,peak:0.7)
+        precondition(v >= 0.14-1e-10 && v <= 0.7+1e-10)
+    }
+}
+precondition(abs(customPatternLevel(kind:.breathe,elapsed:2,cycle:4,floor:0.1,peak:0.8)-0.8)<1e-10)
+precondition(abs(customPatternLevel(kind:.breathe,elapsed:0,cycle:4,floor:0.1,peak:0.8)-0.08)<1e-10)
+precondition(customPatternLevel(kind:.steady,elapsed:5,cycle:3,floor:0.1,peak:0.6)==0.6)
+var custom=p; custom.pattern = .beacon; custom.patternPeak=0.65
+precondition(custom.valid)
+let decodedCustom=try! JSONDecoder().decode(LightingPreset.self,from:JSONEncoder().encode(custom))
+precondition(decodedCustom.pattern == .beacon && decodedCustom.patternPeak == 0.65)
+custom.patternPeak=2; precondition(!custom.valid)
+precondition(notificationAge(now:10,updated:10,duration:8,ttl:20)==0)
+precondition(notificationAge(now:17.9,updated:10,duration:8,ttl:20) != nil)
+precondition(notificationAge(now:18,updated:10,duration:8,ttl:20)==nil)
+precondition(notificationAge(now:15,updated:10,duration:20,ttl:5)==nil)
+precondition(notificationAge(now:9,updated:10,duration:8,ttl:20)==nil)
+print("Custom pattern floor/peak, presets, notification onset and expiration: PASS")
+var access=MusicAccessGate()
+precondition(!access.blocked)
+access.failed()
+for _ in 0..<20 { precondition(access.blocked) }
+access.retry(); precondition(!access.blocked)
+print("Music startup failure gate and explicit retry: PASS")
+let noAudio = MusicSignalHealth(buffers: 0, callbackAge: .infinity, signalAge: .infinity, peak: 0)
+precondition(noAudio.state(elapsed: 1) == .waiting && noAudio.state(elapsed: 6) == .noCallbacks)
+precondition(MusicSignalHealth(buffers: 15, callbackAge: 0.1, signalAge: .infinity, peak: 0).state(elapsed: 8) == .silent)
+precondition(MusicSignalHealth(buffers: 15, callbackAge: 0.1, signalAge: 0.1, peak: 0.4).state(elapsed: 8) == .receiving)
+precondition(MusicSignalHealth(buffers: 15, callbackAge: 4, signalAge: 4, peak: 0.4).state(elapsed: 8) == .noCallbacks)
+print("Music signal health: PASS")
+
+var screen = ScreenFollowGate()
+let manual = 0.65
+screen.update(enabled:true,lidClosed:false,brightness:nil); precondition(screen.effective(manual:manual)==manual)
+for n in 1...16 {
+    let value=Double(n)/16
+    screen.update(enabled:true,lidClosed:false,brightness:value)
+    precondition(!screen.dark && screen.effective(manual:manual)==value)
+}
+for n in (1...16).reversed() {
+    let value=Double(n)/16
+    screen.update(enabled:true,lidClosed:false,brightness:value)
+    precondition(!screen.dark && screen.effective(manual:manual)==value)
+}
+screen.update(enabled:true,lidClosed:false,brightness:nil); precondition(screen.effective(manual:manual)==1.0/16)
+screen.update(enabled:true,lidClosed:false,brightness:0); precondition(screen.dark && screen.effective(manual:manual)==0)
+screen.update(enabled:true,lidClosed:false,brightness:0.01); precondition(screen.dark)
+screen.update(enabled:true,lidClosed:false,brightness:0.0625); precondition(!screen.dark && screen.effective(manual:manual)==0.0625)
+screen.update(enabled:true,lidClosed:true,brightness:0); precondition(!screen.dark && screen.effective(manual:manual)==manual)
+screen.update(enabled:true,lidClosed:false,brightness:0.8); precondition(screen.effective(manual:manual)==0.8)
+screen.update(enabled:false,lidClosed:false,brightness:0.8); precondition(screen.level==nil && screen.effective(manual:manual)==manual)
+screen.update(enabled:true,lidClosed:false,brightness:.nan); precondition(screen.level==nil && !screen.dark)
+print("Screen follow up/down, manual restore, zero, missing data and lid bypass: PASS")

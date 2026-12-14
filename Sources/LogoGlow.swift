@@ -98,6 +98,16 @@ private final class LogoHardware {
     static var connectedExternalDisplay: Bool { displays().contains { CGDisplayIsBuiltin($0) == 0 } }
     static var externalDisplay: Bool { displays().contains { CGDisplayIsBuiltin($0) == 0 && CGDisplayIsAsleep($0) == 0 } }
     static var awakeDisplay: Bool { displays().contains { CGDisplayIsAsleep($0) == 0 } }
+    static func builtInBrightness() -> Double? {
+        typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
+        guard let id = displays().first(where: { CGDisplayIsBuiltin($0) != 0 && CGDisplayIsAsleep($0) == 0 }),
+              let handle = dlopen("/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices", RTLD_LAZY) else { return nil }
+        defer { dlclose(handle) }
+        guard let symbol = dlsym(handle, "DisplayServicesGetBrightness") else { return nil }
+        var value: Float = 0
+        guard unsafeBitCast(symbol, to: Get.self)(id, &value) == 0, value.isFinite, (0...1).contains(value) else { return nil }
+        return Double(value)
+    }
     static func rewriteDisplayBrightness() -> Bool {
         typealias Get = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
         typealias Set = @convention(c) (UInt32, Float) -> Int32
@@ -141,17 +151,17 @@ private final class LogoHardware {
 }
 
 private enum LightMode: String, CaseIterable, Identifiable {
-    case steady = "Steady", off = "Off", breathe = "Breathe", battery = "Battery", mic = "Mic", music = "Music", agents = "Agents", automatic = "Automatic", charging = "Charging", performance = "Performance", heartbeat = "Heartbeat", pattern = "Pattern", focus = "Focus", progress = "Progress", meeting = "Meeting", notifications = "Notifications", smart = "Smart"
+    case steady = "Steady", off = "Off", breathe = "Breathe", battery = "Battery", mic = "Mic", music = "Music", morse = "Morse Code", automatic = "Automatic", charging = "Charging", performance = "Performance", heartbeat = "Heartbeat", pattern = "Pattern", focus = "Focus", progress = "Progress", meeting = "Meeting", notifications = "Notifications", smart = "Smart"
     var id: String { rawValue }
     var detail: String {
         switch self {
-        case .steady: return "Fixed logo brightness, independent of screen brightness."
+        case .steady: return "Fixed logo brightness, or follows the screen when enabled."
         case .off: return "Dark, even after you quit."
         case .breathe: return "One gentle breath every five seconds by default."
         case .battery: return "Brightness follows remaining battery charge."
         case .mic: return "Reacts to room sound. Nothing is recorded or sent."
         case .music: return "Adaptive beat, build-up and drop lighting from system audio."
-        case .agents: return "Shows local Claude Code and Codex activity."
+        case .morse: return "Flashes your message as Morse code using short dots and long dashes. Type a message and press Play in the main menu. Adjust timing in the Mode Guide."
         case .automatic: return "Original macOS lighting behavior."
         case .charging: return "Breathes while charging; steady when plugged in and not charging."
         case .performance: return "Follows total CPU utilization."
@@ -161,7 +171,7 @@ private enum LightMode: String, CaseIterable, Identifiable {
         case .progress: return "Shows progress supplied by an opted-in local script."
         case .meeting: return "Glows when a local integration signals an active meeting."
         case .notifications: return "Soft pulses for notifications supplied by local integrations."
-        case .smart: return "Chooses a light based on battery, quiet hours, agent activity and charging."
+        case .smart: return "Chooses a light based on battery, quiet hours, charging and app brightness rules."
         }
     }
 }
@@ -226,13 +236,28 @@ private final class MicMeter {
     @Published private(set) var battery: Double? = nil
     @Published private(set) var micActive = false
     @Published private(set) var musicActive = false
-    @Published private(set) var agentLabel = "Waiting for agent events"
+    @Published private(set) var musicStatus = "Music is off."
+    @Published private(set) var musicNeedsAttention = false
+    private var musicAccess = MusicAccessGate()
+    func retryMusic() {
+        guard mode == .music else { select(.music); return }
+        guard musicTask == nil else { return }
+        stopMusic()
+        musicAccess.retry(); musicNeedsAttention=false
+        musicStatus="Checking system audio access…"
+    }
+    func openMusicPrivacy() {
+        if let url = URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") { NSWorkspace.shared.open(url) }
+    }
+    private func musicWait(_ message: String) {
+        musicAccess.failed(); musicNeedsAttention=true; musicStatus=message
+    }
     @Published var intensity = 0.75 { didSet { prefs.set(intensity, forKey: "musicIntensity") } }
     private var music: MusicMeter?
     private var musicTask: Task<Void, Never>?
-    private var agentState = AgentState.waiting
-    private var nextAgentPoll = 0.0
     private var musicGeneration = 0
+    private var musicStartedAt = 0.0, nextMusicHealth = 0.0
+    @Published private(set) var musicPeak = 0.0
     @Published private(set) var closedActive = false
     @Published private(set) var lidSession = false
     @Published private(set) var lidReady = false
@@ -253,7 +278,7 @@ private final class MicMeter {
     private func prepareLidAutomatically() {
         guard lidRequested, !simulation, !lidSession, !closed, !systemSleeping else { return }
         guard !lidCleanupFailed else { setLidStatus("Sleep cleanup could not be confirmed. Restart your Mac before transport."); return }
-        guard mode != .off && mode != .automatic && !smartDark else {
+        guard mode != .off && mode != .automatic && !automaticDark else {
             setLidStatus("Select Steady or an effect to enable lid lighting."); return
         }
         guard !lidArmGate.attempted else { return }
@@ -289,7 +314,7 @@ private final class MicMeter {
     private func pollLidSession(_ t: Double) {
         guard lidSession, t >= nextLeaseBeat else { return }
         nextLeaseBeat = t + 1
-        guard lidRequested, mode != .off, !smartDark, !systemSleeping, t < leaseDeadline,
+        guard lidRequested, mode != .off, !smartWantsDark, !systemSleeping, t < leaseDeadline,
               !LogoHardware.connectedExternalDisplay,
               standalonePowerOK(), lidLease.heartbeat() else {
             stopLidSession("Session ended. Reopen the lid or toggle lid lighting off and on to retry."); return
@@ -297,6 +322,19 @@ private final class MicMeter {
         if lidLease.ready && !lidReady { lidReady = true; lidStatus = "Ready — close the lid on a desk." }
         if !lidReady && t > leaseDeadline - 1790 { stopLidSession("Keep-awake helper did not confirm readiness. Toggle lid lighting to retry.") }
     }
+    @Published var followScreenBrightness = false { didSet {
+        prefs.set(followScreenBrightness, forKey: "followScreenBrightness")
+        if !followScreenBrightness { screenGate.update(enabled: false, lidClosed: false, brightness: nil); screenBrightness = nil }
+        pollTime = 0; nextTarget = 0
+    } }
+    @Published private(set) var screenBrightness: Double? = nil
+    private var screenGate = ScreenFollowGate()
+    var followingScreen: Bool { followScreenBrightness && effectMode && !closed }
+    var effectiveBrightness: Double {
+        guard followingScreen else { return brightness }
+        return screenGate.effective(manual: brightness)
+    }
+    private var smartWantsDark: Bool { mode == .smart && (smartState == .critical || smartState == .quiet) }
     @Published var brightness = 0.65 { didSet { prefs.set(brightness, forKey: "brightness"); if mode == .steady { nextTarget = 0 } } }
     @Published var period = 5.0 { didSet { prefs.set(period, forKey: "period") } }
     @Published var litWithLidClosed = false { didSet {
@@ -308,14 +346,44 @@ private final class MicMeter {
         if !sleepLight { previewUntil = 0 }
         if oldValue != sleepLight { lidPreferenceChanged(wasRequested: oldValue || litWithLidClosed); nextPhase = 0; nextTarget = 0 }
     } }
-    @Published var settingsOpen = false
+    @Published var guideOpen = false
+    @Published private(set) var morseMessage = "SOS"
+    @Published var morseDraft = "SOS" { didSet { if oldValue != morseDraft { morseError = "" } } }
+    @Published var morseUnit = 0.75 { didSet { prefs.set(morseUnit,forKey:"morseUnit"); resetMorse() } }
+    @Published var morseRepeat = false { didSet { prefs.set(morseRepeat,forKey:"morseRepeat"); resetMorse() } }
+    @Published private(set) var morseError = ""
+    private var morseTimeline = MorseMessage("SOS")!
+    private var morseStart: Double?
+    private var morseLastMark: Bool?
+    private func resetMorse() { morseStart=nil; morseLastMark=nil }
+    @discardableResult func applyMorse() -> Bool {
+        guard let code = MorseMessage(morseDraft) else { morseError="Use 1–80 letters, digits, spaces or supported punctuation."; return false }
+        morseMessage=code.text; morseDraft=code.text; morseTimeline=code
+        prefs.set(code.text,forKey:"morseMessage"); morseError=""; resetMorse(); return true
+    }
+    func replayMorse() { guard applyMorse() else { return }; if mode == .morse { resetMorse() } else { select(.morse) } }
+    var morseCode: String { MorseMessage(morseDraft)?.notation ?? "—" }
+    var morseDuration: Double { Double(morseTimeline.totalUnits)*morseUnit }
+
     let simulation = ProcessInfo.processInfo.environment["LOGOGLOW_SIMULATE"] == "1"
     private var prefs: UserDefaults { simulation ? (UserDefaults(suiteName: "local.logoglow.simulation") ?? .standard) : .standard }
     @Published var patternKind: PatternKind = .breathe { didSet { prefs.set(patternKind.rawValue,forKey:"patternKind") } }
     @Published var patternDuration = 3.0 { didSet { prefs.set(patternDuration,forKey:"patternDuration") } }
     @Published var patternMinimum = 0.10 { didSet { prefs.set(patternMinimum,forKey:"patternMinimum") } }
+    @Published var patternPeak = 1.0 { didSet { prefs.set(patternPeak,forKey:"patternPeak") } }
+    @Published var notificationKind: PatternKind = .doublePulse { didSet { prefs.set(notificationKind.rawValue,forKey:"notificationKind") } }
+    @Published var notificationCycle = 3.0 { didSet { prefs.set(notificationCycle,forKey:"notificationCycle") } }
+    @Published var notificationMinimum = 0.1 { didSet { prefs.set(notificationMinimum,forKey:"notificationMinimum") } }
+    @Published var notificationPeak = 1.0 { didSet { prefs.set(notificationPeak,forKey:"notificationPeak") } }
+    @Published var notificationDuration = 12.0 { didSet { prefs.set(notificationDuration,forKey:"notificationDuration") } }
+    private var notificationPreviewStart: Double?
+    func previewNotification() {
+        if mode != .notifications { select(.notifications) }
+        guard mode == .notifications else { return }
+        notificationPreviewStart=now; nextTarget=0
+    }
+    func stopNotificationPreview() { notificationPreviewStart=nil; nextTarget=0 }
     @Published var quietHours = true { didSet { prefs.set(quietHours,forKey:"quietHours") } }
-    @Published var autoAgents = true { didSet { prefs.set(autoAgents,forKey:"autoAgents") } }
     @Published var autoCharging = true { didSet { prefs.set(autoCharging,forKey:"autoCharging") } }
     @Published var scriptControl = false { didSet { prefs.set(scriptControl,forKey:"scriptControl"); lastCommandID = simulation ? "" : (LocalControl.load("command.json",as:ControlCommand.self)?.id ?? "") } }
     @Published var loginEnabled = false
@@ -343,19 +411,16 @@ private final class MicMeter {
     @Published private(set) var focusRemaining: Double = 0
     @Published private(set) var focusRunning = false
     @Published private(set) var featureStatus = ""
-    @Published var appearance = "System" { didSet { prefs.set(appearance,forKey:"appearance") } }
     @Published var musicStyle: MusicStyle = .adaptive { didSet { prefs.set(musicStyle.rawValue,forKey:"musicStyle") } }
     @Published private(set) var cpuLevel = 0.0
     @Published private(set) var power = PowerSnapshot()
     private let cpu = CPUMeter()
     private var focusEnd = 0.0, focusLength = 0.0, focusFinished = 0.0
-    private var nextFeaturePoll = 0.0, smartDark = false
+    private var nextFeaturePoll = 0.0, automaticDark = false
     private var lastCommandID = ""
     private var previousMode: LightMode = .steady
     private var smartState = SmartRule.normal
-    private var lastSmartSignal = (AgentState.waiting, "")
     private var progressSignal: ExternalSignal?, meetingSignal: ExternalSignal?, notificationSignal: ExternalSignal?
-    private var agentJob: Process?
     func setLogin(_ enabled: Bool) {
         guard !simulation else { featureStatus = "Login items unavailable in simulation"; return }
         do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
@@ -373,11 +438,11 @@ private final class MicMeter {
     private func savePresets() { if let data = try? JSONEncoder().encode(presets) { prefs.set(data,forKey:"presets") } }
     func addPreset() {
         let name = presetName.trimmingCharacters(in:.whitespacesAndNewlines)
-        let preset = LightingPreset(name:name,mode:mode.rawValue,brightness:brightness,pattern:patternKind,duration:patternDuration,minimum:patternMinimum,period:period,intensity:intensity)
+        let preset = LightingPreset(name:name,mode:LightMode.pattern.rawValue,brightness:brightness,pattern:patternKind,duration:patternDuration,minimum:patternMinimum,period:period,intensity:intensity,patternPeak:patternPeak)
         guard preset.valid, presets.count < 50 else { featureStatus = "Enter a name (1-80 characters); maximum 50 profiles."; return }
         presets.append(preset); savePresets(); presetName = ""; featureStatus = "Preset saved."
     }
-    func usePreset(_ p: LightingPreset) { guard p.valid, let selected = LightMode(rawValue:p.mode) else { return }; brightness=p.brightness; patternKind=p.pattern; patternDuration=p.duration; patternMinimum=p.minimum; period=p.period; intensity=p.intensity; select(selected) }
+    func usePreset(_ p: LightingPreset) { guard p.valid, let selected = LightMode(rawValue:p.mode) else { return }; brightness=p.brightness; patternKind=p.pattern; patternDuration=p.duration; patternMinimum=p.minimum; patternPeak=p.patternPeak ?? 1; period=p.period; intensity=p.intensity; if selected == .morse { if let message=p.morseMessage { morseDraft=message; applyMorse() }; if let unit=p.morseUnit { morseUnit=unit }; if let repeating=p.morseRepeat { morseRepeat=repeating } }; select(selected) }
     func deletePreset(_ p: LightingPreset) { presets.removeAll { $0.id == p.id }; savePresets() }
     func exportPresets() {
         let dialog = NSSavePanel(); dialog.nameFieldStringValue="LogoGlow-presets.json"
@@ -392,16 +457,10 @@ private final class MicMeter {
             for var p in list { p.id=UUID(); presets.append(p) }; savePresets(); featureStatus="Presets imported."
         } catch { featureStatus=error.localizedDescription }
     }
-    func agentIntegration(_ action: String, _ agent: String) {
-        guard !simulation, agentJob == nil, let script=Bundle.main.url(forResource:"agents",withExtension:"py") else { featureStatus="Agent setup unavailable or already running."; return }
-        let p=Process(), pipe=Pipe(); p.executableURL=URL(fileURLWithPath:"/usr/bin/python3"); p.arguments=[script.path,action,agent]; p.standardOutput=pipe; p.standardError=pipe
-        p.terminationHandler={ [weak self] process in let result=String(data:pipe.fileHandleForReading.readDataToEndOfFile(),encoding:.utf8) ?? ""; Task { @MainActor in self?.featureStatus = process.terminationStatus == 0 ? result : "Agent setup failed: \(result)"; self?.agentJob=nil } }
-        do { try p.run(); agentJob=p; featureStatus="Updating agent hooks..." } catch { featureStatus=error.localizedDescription }
-    }
     private func featurePoll(_ t: Double) {
         guard t >= nextFeaturePoll else { return }; nextFeaturePoll=t+0.5
         if mode == .performance { cpuLevel = simulation ? (sin(t/3)+1)/2 : (cpu.read() ?? cpuLevel) }
-        if mode == .smart { lastSmartSignal=simulation ? (.waiting, "Simulation") : AgentSignal.read(); smartState=smartRule(battery:battery,plugged:power.plugged,hour:Calendar.current.component(.hour,from:Date()),quiet:quietHours,agents:autoAgents,agentActive:lastSmartSignal.0 != .waiting,charging:autoCharging) }
+        if mode == .smart { smartState=smartRule(battery:battery,plugged:power.plugged,hour:Calendar.current.component(.hour,from:Date()),quiet:quietHours,charging:autoCharging) }
         if focusRunning { focusRemaining=max(0,focusEnd-t); if focusRemaining == 0 { focusRunning=false; focusFinished=t+12 } }
         if scriptControl && !simulation {
             progressSignal=LocalControl.signal("progress"); meetingSignal=LocalControl.signal("meeting"); notificationSignal=LocalControl.signal("notification")
@@ -415,10 +474,26 @@ private final class MicMeter {
             featureStatus=smartState == .normal && frontAppLevel != nil ? "Active rule: foreground app" : "Active rule: \(smartState.rawValue)"
         }
     }
-    private func smartOff(_ off: Bool) -> Bool {
-        if off == smartDark { return true }
-        if off { endClosed(); pause(); stopLidSession(); if !simulation && h?.set("LEBacklightMode",NSNumber(value:0)) != true { fail("Smart Off rejected."); return false }; smartDark=true; prefs.set(true,forKey:"smartWasDark"); factor=0 }
-        else { if !simulation && h?.set("LEBacklightMode",NSNumber(value:2)) != true { fail("Smart wake rejected."); return false }; smartDark=false; prefs.set(false,forKey:"smartWasDark"); mappingTime=0; nextTarget=0; if simulation { virtualTo=1; virtualDuration=0 } }
+    private func automaticOff(_ off: Bool) -> Bool {
+        if off == automaticDark { return true }
+        if off {
+            // Screen dimming must not cancel an already armed closed-lid lease.
+            // Smart battery/quiet rules still take precedence and stop the helper.
+            endClosed(); pause()
+            if smartWantsDark { stopLidSession() }
+            prefs.set(true,forKey:"automaticWasDark")
+            if !simulation && (h?.set("LEBacklightMode",NSNumber(value:0)) != true || h?.mode != 0) {
+                prefs.set(false,forKey:"automaticWasDark"); status="Automatic logo off rejected or not confirmed."; return false
+            }
+            automaticDark=true; factor=0
+        } else {
+            if !simulation && (h?.set("LEBacklightMode",NSNumber(value:2)) != true || h?.mode != 2) {
+                status="Automatic logo restore not confirmed."; return false
+            }
+            automaticDark=false; prefs.set(false,forKey:"automaticWasDark"); mappingTime=0; nextTarget=0; pollTime=0
+            if simulation { virtualFrom=1; virtualTo=1; virtualDuration=0 }
+            status=mode.detail
+        }
         return true
     }
     private var h: LogoHardware?
@@ -446,6 +521,7 @@ private final class MicMeter {
     func start() {
         guard !started else { return }; started = true
         let d = prefs
+        followScreenBrightness = d.bool(forKey: "followScreenBrightness")
         if let value = d.object(forKey: "brightness") as? Double { brightness = clamp(value,0.05,1) }
         if let value = d.object(forKey: "period") as? Double { period = clamp(value,3,10) }
         // Old versions did not automatically prevent sleep. Require a fresh opt-in
@@ -461,10 +537,23 @@ private final class MicMeter {
         patternKind=PatternKind(rawValue:d.string(forKey:"patternKind") ?? "") ?? .breathe
         patternDuration=clamp(d.object(forKey:"patternDuration") as? Double ?? 3,2,15)
         patternMinimum=clamp(d.object(forKey:"patternMinimum") as? Double ?? 0.10,0.02,1)
-        quietHours=d.object(forKey:"quietHours") as? Bool ?? true; autoAgents=d.object(forKey:"autoAgents") as? Bool ?? true; autoCharging=d.object(forKey:"autoCharging") as? Bool ?? true
-        appRules=(d.dictionary(forKey:"appRules") as? [String:Double] ?? [:]).filter { (0.05...1).contains($0.value) }; scriptControl=d.bool(forKey:"scriptControl"); appearance=d.string(forKey:"appearance") ?? "System"
+        patternPeak=clamp(d.object(forKey:"patternPeak") as? Double ?? 1,0.05,1)
+        notificationKind=PatternKind(rawValue:d.string(forKey:"notificationKind") ?? "") ?? .doublePulse
+        notificationCycle=clamp(d.object(forKey:"notificationCycle") as? Double ?? 3,2,15)
+        notificationMinimum=clamp(d.object(forKey:"notificationMinimum") as? Double ?? 0.1,0.02,1)
+        notificationPeak=clamp(d.object(forKey:"notificationPeak") as? Double ?? 1,0.05,1)
+        notificationDuration=clamp(d.object(forKey:"notificationDuration") as? Double ?? 12,2,20)
+        quietHours=d.object(forKey:"quietHours") as? Bool ?? true; autoCharging=d.object(forKey:"autoCharging") as? Bool ?? true
+        appRules=(d.dictionary(forKey:"appRules") as? [String:Double] ?? [:]).filter { (0.05...1).contains($0.value) }; scriptControl=d.bool(forKey:"scriptControl")
+        d.removeObject(forKey:"autoAgents")
+        if d.string(forKey:"mode") == "Agents" { d.set("Steady",forKey:"mode") }
+        if d.string(forKey:"previousMode") == "Agents" { d.set("Steady",forKey:"previousMode") }
+        if let stored = d.string(forKey:"morseMessage"), let code = MorseMessage(stored) { morseMessage = code.text; morseDraft = code.text }
+        morseUnit = clamp(d.object(forKey:"morseUnit") as? Double ?? 0.75,0.60,1.50)
+        morseRepeat = d.object(forKey:"morseRepeat") as? Bool ?? false
+        morseTimeline = MorseMessage(morseMessage)!
         musicStyle=MusicStyle(rawValue:d.string(forKey:"musicStyle") ?? "") ?? .adaptive
-        if let data=d.data(forKey:"presets"), let list=try? JSONDecoder().decode([LightingPreset].self,from:data) { presets=Array(list.filter { $0.valid && LightMode(rawValue:$0.mode) != nil }.prefix(50)) }
+        if let data=d.data(forKey:"presets"), let list=try? JSONDecoder().decode([LightingPreset].self,from:data) { presets=Array(list.map { p in var migrated=p; if p.mode == "Agents" { migrated.mode = "Steady" }; return migrated }.filter { $0.valid && LightMode(rawValue:$0.mode) != nil }.prefix(50)); savePresets() }
         if !simulation { loginEnabled=SMAppService.mainApp.status == .enabled; if d.bool(forKey:"hotkeyEnabled") { setHotkey(true) } }
         if let value = d.object(forKey: "musicIntensity") as? Double { intensity = clamp(value,0.1,1) }
         if !simulation { h = LogoHardware() }
@@ -472,7 +561,11 @@ private final class MicMeter {
         effectsAvailable = simulation || (h?.canAnimate ?? false)
         guard available else { status = "Compatible PROLED hardware not detected."; return }
         if !simulation { h?.reset(awake: !closed, closed: closed); _ = h?.restoreMapping() }
-        if d.bool(forKey:"smartWasDark") && d.string(forKey:"mode") == LightMode.smart.rawValue { if !simulation { _ = h?.set("LEBacklightMode",NSNumber(value:2)) }; d.set(false,forKey:"smartWasDark") }
+        // Recover a temporary hardware Off after a crash; never undo explicit Off.
+        if (d.bool(forKey:"automaticWasDark") || d.bool(forKey:"smartWasDark")), d.string(forKey:"mode") != LightMode.off.rawValue {
+            if !simulation, h?.mode == 0 { _ = h?.set("LEBacklightMode",NSNumber(value:2)) }
+        }
+        d.set(false,forKey:"automaticWasDark"); d.removeObject(forKey:"smartWasDark")
         mode = (simulation ? d.string(forKey:"mode") == "Off" : h?.mode == 0) ? .off : .automatic
         factor = mode == .off ? 0 : (h?.factor ?? 1)
         previousMode = LightMode(rawValue: d.string(forKey: "previousMode") ?? "") ?? .steady
@@ -533,22 +626,24 @@ private final class MicMeter {
         musicGeneration += 1
         musicTask?.cancel(); musicTask = nil
         if let meter = music { Task { await meter.stop() } }
-        music = nil; musicActive = false
+        music = nil; musicActive = false; musicPeak = 0
+        if mode == .music && !musicNeedsAttention { musicStatus="System audio paused." }
     }
     private func startMusic() {
-        guard !simulation, music == nil, musicTask == nil, mode == .music else { return }
+        guard !simulation, music == nil, musicTask == nil, mode == .music, !musicAccess.blocked else { return }
         let meter = MusicMeter(); music = meter; musicGeneration += 1
         let generation = musicGeneration
-        status = "Requesting system audio access..."
+        musicStatus = "Connecting to system audio…"; musicNeedsAttention=false
         musicTask = Task { @MainActor [weak self] in
             do {
                 try await meter.start()
-                guard let self, self.musicGeneration == generation, self.mode == .music, self.runnable, !Task.isCancelled else { await meter.stop(); return }
-                self.musicActive = true; self.musicTask = nil; self.status = "System audio active · local processing only"
+                guard let self, self.musicGeneration == generation else { await meter.stop(); return }
+                guard self.mode == .music, self.runnable, !Task.isCancelled else { self.stopMusic(); return }
+                self.musicActive = true; self.musicTask = nil; self.musicStartedAt = self.now; self.nextMusicHealth = 0; self.musicStatus = "Waiting for system audio. Play a song."
             } catch {
                 guard let self, self.musicGeneration == generation else { await meter.stop(); return }
-                self.musicTask = nil; self.select(.steady)
-                self.status = "Music capture unavailable: \(error.localizedDescription). Check Screen & System Audio Recording permissions."
+                self.stopMusic()
+                self.musicWait("Capture could not start: \(error.localizedDescription). Check privacy access, quit and reopen if just granted, or click Retry audio.")
             }
         }
     }
@@ -563,8 +658,10 @@ private final class MicMeter {
             status = "macOS rejected the logo mode."; return
         }
         if !simulation, h?.mode != (newMode == .off ? 0 : 2) { status = "Mode change not confirmed by macOS."; return }
-        smartDark=false; prefs.set(false,forKey:"smartWasDark")
-        mode = newMode; prefs.set(newMode.rawValue, forKey: "mode"); featureStatus = ""; nextFeaturePoll = 0
+        mode = newMode; prefs.set(newMode.rawValue, forKey: "mode"); automaticDark=false; prefs.set(false,forKey:"automaticWasDark"); pollTime=0; featureStatus = ""; nextFeaturePoll = 0
+        notificationPreviewStart=nil
+        if newMode == .music { musicAccess.retry(); musicNeedsAttention=false; musicStatus="Checking system audio access…" }
+        else { musicStatus="Music is off."; musicNeedsAttention=false }
         if newMode == .off || newMode == .automatic {
             _ = h?.restoreMapping(); independent = false; factor = newMode == .off ? 0 : 1
         }
@@ -578,7 +675,7 @@ private final class MicMeter {
     }
     private func pause() {
         if active { h?.reset(awake: !closed && !screenSleeping && !systemSleeping, closed: closed); _ = h?.restoreMapping() }
-        active = false; independent = false; moving = false; held = false; stopMic(); stopMusic(); nextTarget = 0
+        active = false; independent = false; moving = false; held = false; stopMic(); stopMusic(); nextTarget = 0; resetMorse()
     }
     private func endClosed() {
         guard closedActive else { return }
@@ -592,7 +689,7 @@ private final class MicMeter {
             if lid {
                 // Preserve the already-applied mapping: there may be no built-in
                 // display brightness event to apply it after the lid closes.
-                stopMic(); stopMusic(); moving = false; held = false
+                stopMic(); stopMusic(); moving = false; held = false; resetMorse()
                 closedDeadline = now + 1800
             } else {
                 endClosed(); stopLidSession("Lid opened; preparing for next closure."); lidArmGate.reset()
@@ -604,7 +701,7 @@ private final class MicMeter {
         if closedDeadline == 0 { closedDeadline = now + 1800 }
         if now >= closedDeadline { closedExpired = true }
         let external = LogoHardware.externalDisplay
-        let allowed = closedLidEligible(requested: lidRequested, logoOn: mode != .off && !smartDark,
+        let allowed = closedLidEligible(requested: lidRequested, logoOn: mode != .off && !automaticDark,
             lidClosed: lid, systemAwake: !systemSleeping, displayAwake: external || lidReady,
             battery: battery, thermalSafe: ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue,
             expired: closedExpired, supported: effectsAvailable, sourceKnown: power.sourceKnown)
@@ -632,7 +729,7 @@ private final class MicMeter {
         if !simulation {
             guard let h, h.installMapping() else { _ = h?.restoreMapping(); status = "Independent mapping unavailable; automatic lighting retained."; return false }
         }
-        active = true; lastActivation=now; held = false; independent = simulation || (h?.appliedMapping ?? false); nextTarget = 0; nextPhase = 0; up = true
+        resetMorse(); active = true; lastActivation=now; held = false; independent = simulation || (h?.appliedMapping ?? false); nextTarget = 0; nextPhase = 0; up = true
         return true
     }
     private func readFactor() -> Double? {
@@ -681,17 +778,28 @@ private final class MicMeter {
                 pollLidSession(t)
                 if !lidLease.reap() { lidCleanupFailed = true; lidStatus = "Sleep cleanup could not be confirmed. Restart your Mac before transport." }
             }
-            if !smartDark { updateLid() }
-            if !simulation { prepareLidAutomatically() }
-            if !simulation, h?.mode == 0 && mode != .off && !smartDark { endClosed(); pause(); stopLidSession(); _ = h?.restoreMapping(); mode = .off; prefs.set(mode.rawValue,forKey:"mode"); status = mode.detail }
+            let value = followingScreen && !systemSleeping && !simulation ? LogoHardware.builtInBrightness() : nil
+            let prior = screenGate.level
+            screenGate.update(enabled: followingScreen, lidClosed: closed, brightness: value)
+            if screenBrightness != screenGate.level { screenBrightness = screenGate.level }
+            if prior != screenGate.level { nextTarget = 0 }
+            if !automaticDark { updateLid() }
+            if !simulation && !screenGate.dark { prepareLidAutomatically() }
+            if !simulation, h?.mode == 0 && mode != .off && !automaticDark { endClosed(); pause(); stopLidSession(); _ = h?.restoreMapping(); mode = .off; prefs.set(mode.rawValue,forKey:"mode"); status = mode.detail }
             if !simulation, mode == .off, let state = h?.mode, state != 0 { mode = .automatic; status = mode.detail }
             if active, !simulation { let before=independent; independent = h?.appliedMapping ?? false; if before && !independent { lastActivation=t } }
             if !active && mode == .automatic { factor=simulation ? 1 : (h?.factor ?? 0) }
         }
         featurePoll(t)
-        if mode == .smart {
-            let dark = smartState == .critical || smartState == .quiet
-            if dark || smartDark { guard runnable || (smartDark && dark) else { return }; guard smartOff(dark) else { return }; if dark { factor=0; return } }
+        let dark = mode != .off && (screenGate.dark || smartWantsDark)
+        if smartWantsDark && lidSession { stopLidSession() }
+        if dark || automaticDark {
+            guard !systemSleeping else { return }
+            // On lid closure, release screen-only suppression before the next lid update.
+            // Smart still wins if a quiet-hours or critical-battery rule is active.
+            guard !dark || screenGate.dark || runnable || automaticDark else { return }
+            guard automaticOff(dark) else { return }
+            if dark { factor=0; return }
         }
         guard runnable, mode != .off, (effectMode || closedActive || isPreview) else {
             if lidSession && lidRequested && !closed && !systemSleeping && mode != .off && mode != .automatic { stopMic(); stopMusic(); return }
@@ -719,6 +827,9 @@ private final class MicMeter {
                 moving = false; held = true
             } else if t > deadline { fail("Brightness target not reached."); return }
         }
+        // Keep the manual level for lid lighting and its preview; use the
+        // live screen level as the ceiling for all open-lid effects.
+        let brightness = closedActive || isPreview ? self.brightness : effectiveBrightness
         if closedActive && !sleepLight {
             if micActive || micPending { stopMic() }
             if music != nil { stopMusic() }
@@ -756,8 +867,23 @@ private final class MicMeter {
             }
         case .music:
             if !simulation {
-                if let error = music?.error { select(.steady); status = "System audio ended: \(error)"; return }
-                if !musicActive { startMusic(); return }
+                if !musicActive {
+                    startMusic()
+                    // Leave a steady light while access is pending; no more capture attempts until Retry.
+                    if !moving && abs(current-brightness)>0.04 { move(brightness,over:0.55) }
+                    return
+                }
+            }
+            if !simulation, let meter = music, t >= nextMusicHealth {
+                nextMusicHealth = t + 0.5
+                let health = meter.health()
+                musicPeak = health.callbackAge < 1 ? clamp(health.peak) : 0
+                switch health.state(elapsed: t-musicStartedAt) {
+                case .waiting: musicStatus = "Waiting for system audio. Play a song."; musicNeedsAttention = false
+                case .noCallbacks: musicStatus = "No audio callbacks. Check System Audio Recording access and click Retry audio."; musicNeedsAttention = true
+                case .silent: musicStatus = "Audio device open, but no audible signal. Play music and check audio permission."; musicNeedsAttention = true
+                case .receiving: musicStatus = "Receiving system audio. No audio saved."; musicNeedsAttention = false
+                }
             }
             if t >= nextTarget {
                 nextTarget = t + 0.14
@@ -765,23 +891,14 @@ private final class MicMeter {
                 let level = max(0.025,brightness*(0.08 + beat*intensity*0.92))
                 if (!moving && abs(level-current)>0.045) || (moving && level>target+0.25 && t-lastCommand>0.20) { move(level, over: level>current ? 0.12 : 0.23) }
             }
-        case .agents:
-            if t >= nextAgentPoll {
-                nextAgentPoll = t + 0.5
-                let signal = simulation ? ([AgentState.waiting,.working,.attention][Int(t/6)%3], "Simulated agent activity") : AgentSignal.read()
-                if agentState != signal.0 { nextTarget = 0; agentState = signal.0 }
-                agentLabel = signal.1
-            }
-            if t >= nextTarget && !moving {
-                nextTarget = t + 0.22
-                let phase = t.truncatingRemainder(dividingBy: 3)
-                let level: Double
-                switch agentState {
-                case .waiting: level = brightness*0.16
-                case .working: level = brightness*(0.38+0.37*(1+sin(t*Double.pi/1.5))/2)
-                case .attention: level = brightness*((phase < 0.30 || (phase > 0.70 && phase < 1.0)) ? 1 : 0.10)
-                }
-                if abs(level-current)>0.045 { move(level,over:0.18) }
+        case .morse:
+            if morseStart == nil { morseStart=t }
+            let elapsed=t-(morseStart ?? t)
+            if !morseRepeat && elapsed >= morseDuration { select(.steady); return }
+            let mark=morseTimeline.mark(at: elapsed, unit: morseUnit, repeating: morseRepeat)
+            if morseLastMark != mark || (!moving && abs(current-(mark ? brightness : 0.02)) > 0.025) {
+                morseLastMark=mark
+                move(mark ? brightness : 0.02, over: 0.16)
             }
         case .charging, .performance, .heartbeat, .pattern, .focus, .progress, .meeting, .notifications, .smart:
             guard t >= nextTarget, !moving else { return }
@@ -793,35 +910,38 @@ private final class MicMeter {
             case .charging: base = power.plugged ? (power.charging ? breath : 1) : 0.05; featureStatus=power.charging ? "Charging" : power.plugged ? "Connected to power" : "On battery"
             case .performance: base = 0.08+0.92*cpuLevel; featureStatus="CPU: \(Int(cpuLevel*100))%"
             case .heartbeat: base=0.10+0.90*PatternKind.heartbeat.sample(t/3)
-            case .pattern: base=patternMinimum+(1-patternMinimum)*patternKind.sample(t/patternDuration)
+            case .pattern: base=customPatternLevel(kind:patternKind,elapsed:t,cycle:patternDuration,floor:patternMinimum,peak:patternPeak)
             case .focus: base=focusRunning ? 0.10+0.90*clamp(focusRemaining/max(1,focusLength)) : (focusFinished>t ? 0.15+0.85*PatternKind.doublePulse.sample(phase) : 0.12)
             case .progress: base=progressSignal?.value ?? 0.05; featureStatus=progressSignal.map { "Progress: \(Int($0.value*100))%" } ?? "Waiting for a progress signal"
             case .meeting: base=meetingSignal?.value == 1 ? 1 : 0.05; featureStatus=meetingSignal?.value == 1 ? "Meeting active" : "Waiting for a meeting signal"
             case .notifications:
-                let recent=notificationSignal.map { $0.value > 0 && Date().timeIntervalSince1970-$0.updated < 12 } ?? false
-                base=recent ? 0.1+0.9*PatternKind.doublePulse.sample(phase) : 0.05; featureStatus=recent ? "Notification received" : "Waiting for notification signal"
+                let previewAge=notificationPreviewStart.flatMap { notificationAge(now:t,updated:$0,duration:notificationDuration,ttl:notificationDuration) }
+                let signalAge=notificationSignal.flatMap { signal in signal.value > 0 ? notificationAge(now:Date().timeIntervalSince1970,updated:signal.updated,duration:notificationDuration,ttl:signal.ttl) : nil }
+                if let elapsed=previewAge ?? signalAge {
+                    base=customPatternLevel(kind:notificationKind,elapsed:elapsed,cycle:notificationCycle,floor:notificationMinimum,peak:notificationPeak)
+                    featureStatus=previewAge != nil ? "Previewing notification" : "Notification received"
+                } else { base=0.05; featureStatus="Waiting for notification signal" }
             case .smart:
                 switch smartState {
                 case .low: base=battery ?? 0.15
                 case .charging: base=power.charging ? breath : 1
-                case .agent: base=lastSmartSignal.0 == .attention ? 0.1+0.9*PatternKind.doublePulse.sample(phase) : 0.35+0.5*PatternKind.breathe.sample(t/3)
                 default: base=1
                 }
             default: base=1
             }
-            let level=max(0.02, mode == .smart && smartState == .normal ? (frontAppLevel ?? brightness) : brightness*clamp(base))
+            let level=max(0.02, mode == .smart && smartState == .normal ? (followingScreen ? min(frontAppLevel ?? brightness, brightness) : (frontAppLevel ?? brightness)) : brightness*clamp(base))
             if abs(level-current)>0.035 { move(level,over:0.24) }
         default: break
         }
     }
     func shutdown() {
-        timer?.invalidate(); LGRemoveHotKey(); if smartDark { _ = smartOff(false) }; endClosed(); pause(); stopMic(); stopLidSession()
+        timer?.invalidate(); LGRemoveHotKey(); if automaticDark { _ = automaticOff(false) }; endClosed(); pause(); stopMic(); stopLidSession()
         if available { if mode != .off { h?.reset(awake: !closed && !screenSleeping && !systemSleeping, closed: closed) }; _ = h?.restoreMapping() }
         for token in tokens { NSWorkspace.shared.notificationCenter.removeObserver(token) }
         for token in lockTokens { DistributedNotificationCenter.default().removeObserver(token) }
     }
     func diagnostics() -> String {
-        "LogoGlow 1.0.4 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nStatus: \(status)"
+        "LogoGlow 1.1.2 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFollow screen brightness: \(followScreenBrightness)\nBuilt-in brightness: \(String(describing: screenBrightness))\nEffective logo ceiling: \(effectiveBrightness)\nScreen darkness requested: \(screenGate.dark)\nTemporary automatic off: \(automaticDark)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nMusic active: \(musicActive)\nMusic input peak: \(musicPeak)\nMusic status: \(musicStatus)\nStatus: \(status)"
     }
 }
 
@@ -829,6 +949,10 @@ private final class MicMeter {
     @ObservedObject var model: LogoModel
     @State private var showActivity = false
     @State private var showAdvanced = false
+    @State private var expandedGuide: Set<String> = []
+    @State private var editor: LightMode?
+    private func openEditor(_ mode: LightMode) { editor=mode; model.guideOpen=true }
+    private func closeGuide() { editor=nil; model.guideOpen=false }
     private func icon(_ mode: LightMode) -> String {
         switch mode {
         case .steady: return "sun.max"
@@ -837,7 +961,7 @@ private final class MicMeter {
         case .battery: return "battery.75percent"
         case .mic: return "mic"
         case .music: return "music.note"
-        case .agents: return "terminal"
+        case .morse: return "ellipsis.rectangle"
         case .automatic: return "gearshape"
         case .charging: return "bolt.batteryblock"
         case .performance: return "cpu"
@@ -858,7 +982,7 @@ private final class MicMeter {
         case .heartbeat: return .pink
         case .music: return .purple
         case .mic, .pattern: return .indigo
-        case .agents, .performance, .progress: return .blue
+        case .morse, .performance, .progress: return .blue
         case .focus, .notifications: return .orange
         case .meeting: return .teal
         case .smart: return .mint
@@ -881,17 +1005,25 @@ private final class MicMeter {
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.055), lineWidth: 0.5))
     }
     private func rowDivider() -> some View { Divider().opacity(0.65).padding(.leading, 50).padding(.trailing, 11) }
-    private func toggleRow(_ title: String, symbol: String, color: Color, value: Binding<Bool>, subtitle: String? = nil, disabled: Bool = false) -> some View {
+    private func toggleRow(_ title: String, symbol: String, color: Color, value: Binding<Bool>, disabled: Bool = false, indicator: String? = nil, editMode: LightMode? = nil) -> some View {
         HStack(alignment: .center, spacing: 10) {
             tile(symbol, color: color)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                if let subtitle { Text(subtitle).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-            }.frame(maxWidth: .infinity, alignment: .leading)
+            Text(title).font(.system(size: 13, weight: .medium)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if let indicator {
+                Button { editor=nil; model.guideOpen=true; expandedGuide.insert("Lid lighting") } label: {
+                    Image(systemName: indicator).foregroundStyle(model.lidReady || model.closedActive ? Color.green : Color.orange)
+                }.buttonStyle(.plain).help(model.lidStatus).accessibilityLabel(model.lidStatus)
+            }
+            if let editMode {
+                Button { openEditor(editMode) } label: {
+                    Image(systemName: editMode == .music && model.musicNeedsAttention ? "exclamationmark.circle" : "slider.horizontal.3")
+                        .font(.system(size: 13, weight: .medium)).frame(width: 24,height: 26)
+                        .foregroundStyle(editMode == .music && model.musicNeedsAttention ? Color.orange : Color.secondary)
+                }.buttonStyle(.plain).help("Configure \(title)").accessibilityLabel("Configure \(title)")
+            }
             Toggle(title, isOn: value).labelsHidden().toggleStyle(.switch).controlSize(.regular)
-                .frame(width: 44, alignment: .trailing).accessibilityLabel(title)
+                .frame(width: 44, alignment: .trailing).accessibilityLabel(title).disabled(disabled)
         }.padding(.horizontal, 11).padding(.vertical, 7).frame(minHeight: 42)
-         .disabled(disabled)
     }
     private func foldHeader(_ title: String, expanded: Binding<Bool>) -> some View {
         Button { expanded.wrappedValue.toggle() } label: {
@@ -900,76 +1032,22 @@ private final class MicMeter {
             }.foregroundStyle(.secondary).padding(.horizontal, 10).padding(.vertical, 5).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
+    private var lidIndicator: String { model.lidReady || model.closedActive ? "checkmark.circle.fill" : "info.circle" }
     private var lidControls: some View {
         group {
             toggleRow("Lit with Lid Closed", symbol: "laptopcomputer", color: .gray,
-                value: $model.litWithLidClosed, subtitle: "AC or battery · steady", disabled: !model.effectsAvailable)
+                value: $model.litWithLidClosed, disabled: !model.effectsAvailable, indicator: model.litWithLidClosed ? lidIndicator : nil)
             rowDivider()
             toggleRow("Sleep Light", symbol: "moon.zzz", color: .indigo,
-                value: $model.sleepLight, subtitle: "Gentle breathing", disabled: !model.effectsAvailable)
-            if model.litWithLidClosed || model.sleepLight {
-                rowDivider()
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Image(systemName: model.lidReady || model.closedActive ? "checkmark.circle.fill" : "info.circle")
-                            .foregroundStyle(model.lidReady || model.closedActive ? Color.green : Color.secondary)
-                        Text(model.closedActive ? "Closed-lid lighting active" : (model.simulation ? "Automatic on AC or battery (preview)." : model.lidStatus))
-                            .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                    Text("Keeps Mac awake for up to 30 min from preparation. Stops below 20% battery or if too hot. Desk use only; never in a bag. Lock manually.")
-                        .font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(11)
-            }
+                value: $model.sleepLight, disabled: !model.effectsAvailable, indicator: model.sleepLight ? lidIndicator : nil)
         }
-    }
-    private var selectedModeDetails: some View {
-        VStack(alignment: .leading, spacing: 8) {
-                Text(model.mode.detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.mode == .breathe {
-                    HStack { Text("Breath cycle"); Spacer(); Text(String(format: "%.1f s", model.period)).monospacedDigit() }.font(.caption)
-                    Slider(value: $model.period, in: 3...10, step: 0.5)
-                }
-                if model.mode == .battery {
-                    Text(model.battery.map { "Battery: \(Int($0*100))%" } ?? "Battery level unavailable").font(.caption).foregroundStyle(.secondary)
-                }
-                if model.mode == .pattern {
-                    Picker("Pattern",selection:$model.patternKind) { ForEach(PatternKind.allCases) { Text($0.rawValue).tag($0) } }
-                    GeometryReader { geometry in
-                        Path { path in
-                            for i in 0...120 { let f=Double(i)/120; let y=model.patternMinimum+(1-model.patternMinimum)*model.patternKind.sample(f); let p=CGPoint(x:geometry.size.width*CGFloat(f),y:geometry.size.height*CGFloat(1-y)); if i == 0 { path.move(to:p) } else { path.addLine(to:p) } }
-                        }.stroke(Color.accentColor,lineWidth:2)
-                    }.frame(height:60).padding(6).background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:8)).accessibilityLabel("Pattern preview")
-                    HStack { Text("Cycle duration"); Spacer(); Text(String(format:"%.1f s",model.patternDuration)) }.font(.caption)
-                    Slider(value:$model.patternDuration,in:2...15,step:0.5)
-                    HStack { Text("Minimum of peak"); Spacer(); Text("\(Int(model.patternMinimum*100))%") }.font(.caption)
-                    Slider(value:$model.patternMinimum,in:0.02...1,step:0.01)
-                }
-                if model.mode == .focus {
-                    if model.focusRunning { Text(String(format:"%02d:%02d",Int(model.focusRemaining)/60,Int(model.focusRemaining)%60)).font(.title.monospacedDigit()); Button("Stop timer") { model.stopFocus() } }
-                    else { Stepper("\(Int(model.focusMinutes)) minute session",value:$model.focusMinutes,in:1...120,step:1); Button("Start focus") { model.startFocus() } }
-                }
-                if model.mode == .progress || model.mode == .meeting || model.mode == .notifications { Text("Enable local script control in Settings and send signals with logoglowctl.py. See README for examples.").font(.caption).foregroundStyle(.secondary) }
-                if model.mode == .music {
-                    Picker("Response",selection:$model.musicStyle) { ForEach(MusicStyle.allCases) { Text($0.rawValue).tag($0) } }
-                    HStack { Text("Beat intensity"); Spacer(); Text("\(Int(model.intensity*100))%").monospacedDigit() }.font(.caption)
-                    Slider(value: $model.intensity, in: 0.1...1, step: 0.05)
-                    Label(model.musicActive ? "System audio active · no microphone" : "System audio inactive", systemImage: "music.note").font(.caption).foregroundStyle(.secondary)
-                }
-                if model.mode == .agents {
-                    Label(model.agentLabel, systemImage: "terminal").font(.caption).foregroundStyle(.secondary)
-                    Text("Connect Claude Code or Codex in Settings or using the included setup commands in README.md. Review and trust Codex hooks before use.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                if model.mode == .mic { Label(model.micActive ? "Microphone active · local only" : "Microphone not active", systemImage: "mic").font(.caption).foregroundStyle(.secondary) }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 49).padding(.trailing, 11).padding(.bottom, 11)
     }
     private func modeRow(_ mode: LightMode) -> some View {
-        VStack(spacing: 0) {
-            toggleRow(mode.rawValue, symbol: icon(mode), color: modeColor(mode), value: Binding(
-                get: { model.mode == mode }, set: { model.setModeToggle(mode, enabled: $0) }),
-                disabled: !model.available || model.mode == .off || (!model.effectsAvailable && mode != .automatic))
-                .help(mode.detail)
-            if model.mode == mode { selectedModeDetails }
-        }
+        toggleRow(mode.rawValue, symbol: icon(mode), color: modeColor(mode), value: Binding(
+            get: { model.mode == mode }, set: { model.setModeToggle(mode, enabled: $0) }),
+            disabled: !model.available || model.mode == .off || (!model.effectsAvailable && mode != .automatic),
+            editMode: [.pattern,.notifications,.music].contains(mode) ? mode : nil)
+            .help(mode.detail)
     }
     private func modeGroup(_ modes: [LightMode]) -> some View {
         group {
@@ -979,24 +1057,258 @@ private final class MicMeter {
             }
         }
     }
+    private func guideDisclosure<Content: View>(_ name: String, symbol: String, color: Color, @ViewBuilder content: @escaping () -> Content) -> some View {
+        DisclosureGroup(isExpanded: Binding(get: { expandedGuide.contains(name) }, set: { if $0 { expandedGuide.insert(name) } else { expandedGuide.remove(name) } })) {
+            VStack(alignment: .leading, spacing: 9, content: content)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 9).padding(.leading, 4)
+        } label: {
+            HStack(spacing: 10) {
+                tile(symbol, color: color)
+                Text(name).font(.system(size: 13, weight: .medium))
+            }
+        }.padding(11)
+    }
+    private func guideText(_ text: String) -> some View {
+        Text(text).font(.system(size: 12)).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private func guideMode(_ mode: LightMode) -> some View {
+        guideDisclosure(mode.rawValue, symbol: icon(mode), color: modeColor(mode)) {
+            guideText(mode.detail)
+            modeOptions(mode)
+        }
+    }
+    private var modeGuide: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            guideText("Tap a mode to learn what it does and adjust its options. In the main menu, turn an effect on to select it; turn it off to return to Steady.")
+                .padding(.horizontal, 8)
+            sectionTitle("Essentials")
+            group {
+                guideMode(.steady); rowDivider(); guideMode(.off); rowDivider()
+                guideMode(.battery); rowDivider(); guideMode(.charging); rowDivider()
+                guideDisclosure("Follow Screen Brightness", symbol: "sun.min", color: .gray) {
+                    guideText("Enable this switch to make the logo follow the built-in screen brightness keys, Control Center and automatic brightness changes. The screen level becomes the brightness target in Steady and the ceiling for effects. At minimum brightness the logo turns off; brighten the screen to resume. Disable the switch to restore your saved manual slider. Manual Off, Smart safety rules and Automatic mode retain priority. Closed-lid lighting uses the saved manual brightness. This reads the screen level without changing it.")
+                    Toggle("Follow Screen Brightness", isOn: $model.followScreenBrightness)
+                    if let value = model.screenBrightness { Text("Screen brightness: \(Int(value*100))%").font(.caption).foregroundStyle(.secondary) }
+                    else if model.followScreenBrightness { guideText("Waiting for a built-in brightness reading. Using the saved manual level until one is available.") }
+                }
+            }
+            sectionTitle("Lid lighting")
+            group {
+                guideDisclosure("Lid lighting", symbol: "laptopcomputer", color: .gray) {
+                    guideText("Lit with Lid Closed: keeps your selected brightness when the lid is shut. Sleep Light: gentle five-second breathing; takes priority if both switches are on. Enable either switch while the lid is open. The helper prepares automatically on AC or battery. A green check in the main menu indicates the helper is ready; click the status icon for details. External-display operation may not need the helper.")
+                    Label(model.simulation ? "Simulation only" : model.lidStatus, systemImage: model.lidReady || model.closedActive ? "checkmark.circle" : "info.circle")
+                        .font(.system(size: 12)).fixedSize(horizontal:false,vertical:true)
+                    guideText("This is not true sleep. Standalone lighting keeps the Mac awake for up to 30 minutes from preparation, stops below 20% battery or at serious thermal pressure, and restores sleep on exit. Use on a ventilated desk only. Disable before transport; lock the Mac manually.")
+                    Button("Preview Sleep Light for 10 seconds") { model.showSleepPreview() }.disabled(!model.effectsAvailable || model.mode == .off)
+                }
+            }
+            sectionTitle("Effects")
+            group {
+                ForEach([LightMode.breathe,.heartbeat,.music,.mic,.morse,.pattern]) { mode in
+                    if mode != .breathe { rowDivider() }; guideMode(mode)
+                }
+            }
+            sectionTitle("Activity")
+            group {
+                ForEach([LightMode.performance,.focus,.progress,.meeting,.notifications]) { mode in
+                    if mode != .performance { rowDivider() }; guideMode(mode)
+                }
+                rowDivider()
+                guideDisclosure("Local integrations", symbol: "terminal", color: .gray) {
+                    guideText("Progress, Meeting and Notifications only receive signals from your own scripts or Shortcuts; they do not read other apps. Enable this permission only if needed. See README for exact commands.")
+                    Toggle("Allow local scripts and Shortcuts", isOn: $model.scriptControl).disabled(model.simulation)
+                }
+            }
+            sectionTitle("Advanced")
+            group { guideMode(.smart); rowDivider(); guideMode(.automatic) }
+            Button("Copy diagnostics") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(model.diagnostics(), forType: .string) }
+                .padding(.leading, 8)
+            Button("Back to controls") { closeGuide() }.padding(.leading, 8)
+        }
+    }
+    @ViewBuilder private func modeOptions(_ mode: LightMode) -> some View {
+        switch mode {
+        case .steady:
+            guideText("Use the main brightness slider. The master switch restores your last mode when turned back on.")
+            Toggle("Option-Command-L shortcut", isOn: Binding(get: { model.hotkeyEnabled }, set: { model.setHotkey($0) })).disabled(model.simulation)
+        case .breathe:
+            HStack { Text("Cycle duration"); Spacer(); Text(String(format:"%.1f s",model.period)).monospacedDigit() }
+            Slider(value:$model.period,in:3...10,step:0.5).accessibilityLabel("Breathing cycle")
+        case .battery:
+            if let battery=model.battery { Text("Battery: \(Int(battery*100))%") }
+        case .music:
+            guideText("Music uses an audio-only Core Audio tap. Allow System Audio Recording when macOS asks; screen recording is not needed. Play a song to check the input meter.")
+            if model.mode == .music {
+                Label(model.simulation ? "Simulation — no audio capture" : model.musicStatus, systemImage: model.musicNeedsAttention ? "exclamationmark.circle" : "info.circle")
+                    .font(.system(size:12)).fixedSize(horizontal:false,vertical:true)
+                if !model.simulation {
+                    ProgressView(value: model.musicPeak).accessibilityLabel("System audio input level")
+                    Button("Open Privacy Settings") { model.openMusicPrivacy() }
+                    Button("Retry audio") { model.retryMusic() }
+                }
+            } else { Button("Enable Music") { model.select(.music) }.disabled(!model.effectsAvailable) }
+            Picker("Response",selection:$model.musicStyle) { ForEach(MusicStyle.allCases) { Text($0.rawValue).tag($0) } }
+            HStack { Text("Intensity"); Spacer(); Text("\(Int(model.intensity*100))%") }
+            Slider(value:$model.intensity,in:0.1...1,step:0.05).accessibilityLabel("Music intensity")
+        case .mic:
+            guideText("Enable Mic and grant microphone permission when requested. Switch modes to stop capture.")
+        case .morse:
+            morseOptions
+        case .pattern:
+            patternOptions
+        case .focus:
+            guideText("Choose a duration and start the timer here. The logo dims during the session and pulses briefly when time is up.")
+            if model.focusRunning {
+                Text(String(format:"%02d:%02d",Int(model.focusRemaining)/60,Int(model.focusRemaining)%60)).font(.title.monospacedDigit())
+                Button("Stop timer") { model.stopFocus() }
+            } else {
+                Stepper("\(Int(model.focusMinutes)) minute session",value:$model.focusMinutes,in:1...120,step:1)
+                Button("Start focus") { if model.mode != .focus { model.select(.focus) }; if model.mode == .focus { model.startFocus() } }.disabled(!model.effectsAvailable || model.mode == .off)
+            }
+        case .notifications:
+            notificationOptions
+        case .progress, .meeting:
+            guideText("Enable Local integrations in this guide, select this mode, then send a signal using logoglowctl.py. See README for examples. Without a signal the light stays dim.")
+        case .smart:
+            guideText("Priority: critical battery, quiet hours, low battery, charging, foreground-app brightness, then Steady.")
+            Toggle("Quiet hours (11 PM–7 AM)",isOn:$model.quietHours)
+            Toggle("Charging effects",isOn:$model.autoCharging)
+            TextField("App bundle ID",text:$model.appBundleID)
+            HStack { Slider(value:$model.appBrightness,in:0.05...1,step:0.05); Button("Add rule") { model.saveAppRule() } }
+            ForEach(model.appRules.keys.sorted(),id:\.self) { id in
+                HStack { Text(id).lineLimit(1); Spacer(); Text("\(Int((model.appRules[id] ?? 0)*100))%"); Button { model.removeAppRule(id) } label: { Image(systemName:"trash") }.help("Remove app rule") }
+            }
+        default: EmptyView()
+        }
+    }
+    // Compact inline player, shared by the main menu and the Mode Guide.
+    private var morsePlaying: Bool { model.mode == .morse }
+    private var morsePlayer: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 8) {
+                TextField("SOS", text: $model.morseDraft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14, weight: .medium))
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32, alignment: .leading)
+                    .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5))
+                    .accessibilityLabel("Morse code message")
+                    .onSubmit { if model.effectsAvailable { model.replayMorse() } }
+                Button {
+                    if morsePlaying { model.select(.steady) } else { model.replayMorse() }
+                } label: {
+                    Image(systemName: morsePlaying ? "stop.fill" : "play.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(morsePlaying ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.10), in: Circle())
+                        .foregroundStyle(morsePlaying ? Color.accentColor : Color.primary)
+                        .contentShape(Circle())
+                }.buttonStyle(.plain)
+                    .disabled(!model.effectsAvailable)
+                    .help(morsePlaying ? "Stop Morse code" : "Play Morse code")
+                    .accessibilityLabel(morsePlaying ? "Stop Morse code" : "Play Morse code")
+                Button { model.morseRepeat.toggle() } label: {
+                    Image(systemName: "repeat")
+                        .font(.system(size: 15, weight: .semibold))
+                        .frame(width: 32, height: 32)
+                        .background(model.morseRepeat ? Color.accentColor : Color.primary.opacity(0.10), in: Circle())
+                        .foregroundStyle(model.morseRepeat ? Color.white : Color.primary)
+                        .contentShape(Circle())
+                }.buttonStyle(.plain)
+                    .help(model.morseRepeat ? "Repeat on; click to play once" : "Repeat off; click to loop")
+                    .accessibilityLabel("Repeat Morse code")
+                    .accessibilityValue(model.morseRepeat ? "On" : "Off")
+            }
+            if !model.morseError.isEmpty {
+                Text(model.morseError).font(.caption).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }.padding(9).frame(maxWidth: .infinity)
+            .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.055), lineWidth: 0.5))
+    }
+    private var morseOptions: some View {
+        VStack(alignment:.leading,spacing:8) {
+            guideText("Enter up to 80 letters, numbers, spaces or common punctuation. Dots last one unit and dashes three. Gaps dim the LED almost completely; actual fade timing depends on hardware. Use a comfortable brightness and avoid flashing around sensitive people.")
+            morsePlayer
+            Text(model.morseCode).font(.system(.body,design:.monospaced)).textSelection(.enabled)
+                .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading).padding(8)
+                .background(Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:8))
+            HStack { Text("Dot length"); Spacer(); Text(String(format:"%.2f s",model.morseUnit)).monospacedDigit() }
+            Slider(value:$model.morseUnit,in:0.60...1.50,step:0.05).accessibilityLabel("Morse dot duration")
+            guideText("Play uses the text currently in the field. With Repeat off, the logo returns to Steady after one transmission.")
+        }
+    }
+    private func patternGraph(kind: PatternKind, floor: Double, peak: Double) -> some View {
+        GeometryReader { geometry in
+            Path { path in
+                for i in 0...120 {
+                    let f=Double(i)/120
+                    let y=customPatternLevel(kind:kind,elapsed:f*3,cycle:3,floor:floor,peak:peak)
+                    let pt=CGPoint(x:geometry.size.width*CGFloat(f),y:geometry.size.height*CGFloat(1-y))
+                    if i == 0 { path.move(to:pt) } else { path.addLine(to:pt) }
+                }
+            }.stroke(Color.accentColor,lineWidth:2)
+        }.frame(height:68).padding(8).background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:8)).accessibilityLabel("Lighting pattern preview")
+    }
+    private func levelSlider(_ title:String, value:Binding<Double>, range:ClosedRange<Double>, step:Double, suffix:String) -> some View {
+        VStack(alignment:.leading,spacing:3) {
+            HStack { Text(title); Spacer(); Text(suffix).monospacedDigit().foregroundStyle(.secondary) }
+            Slider(value:value,in:range,step:step).accessibilityLabel(title)
+        }
+    }
+    private var notificationOptions: some View {
+        VStack(alignment:.leading,spacing:9) {
+            guideText("Choose how a local notification signal lights the logo. Preview works without script permission. This does not monitor Notification Center.")
+            Picker("Light style",selection:$model.notificationKind) { ForEach(PatternKind.allCases) { Text($0.rawValue).tag($0) } }
+            patternGraph(kind:model.notificationKind,floor:model.notificationMinimum,peak:model.notificationPeak)
+            levelSlider("Cycle",value:$model.notificationCycle,range:2...15,step:0.5,suffix:String(format:"%.1f s",model.notificationCycle))
+            levelSlider("Minimum of peak",value:$model.notificationMinimum,range:0.02...1,step:0.01,suffix:"\(Int(model.notificationMinimum*100))%")
+            levelSlider("Peak of main brightness",value:$model.notificationPeak,range:0.05...1,step:0.05,suffix:"\(Int(model.notificationPeak*100))%")
+            levelSlider("Alert duration",value:$model.notificationDuration,range:2...20,step:1,suffix:"\(Int(model.notificationDuration)) s")
+            HStack {
+                Button { model.previewNotification() } label: { Label("Test light",systemImage:"play.fill") }.buttonStyle(.borderedProminent).disabled(!model.effectsAvailable)
+                Button("Stop test") { model.stopNotificationPreview() }.disabled(model.mode != .notifications)
+            }
+            Toggle("Allow local scripts and Shortcuts",isOn:$model.scriptControl).disabled(model.simulation)
+            guideText("For real alerts, turn on Notifications and send a local notification signal. See README for the command.")
+        }
+    }
+    private var patternOptions: some View {
+        VStack(alignment:.leading,spacing:8) {
+            Picker("Pattern",selection:$model.patternKind) { ForEach(PatternKind.allCases.filter { $0 != .steady }) { Text($0.rawValue).tag($0) } }
+            patternGraph(kind:model.patternKind,floor:model.patternMinimum,peak:model.patternPeak)
+            levelSlider("Cycle duration",value:$model.patternDuration,range:2...15,step:0.5,suffix:String(format:"%.1f s",model.patternDuration))
+            levelSlider("Minimum of peak",value:$model.patternMinimum,range:0.02...1,step:0.01,suffix:"\(Int(model.patternMinimum*100))%")
+            levelSlider("Peak of main brightness",value:$model.patternPeak,range:0.05...1,step:0.05,suffix:"\(Int(model.patternPeak*100))%")
+            Button { model.select(.pattern) } label: { Label("Play pattern",systemImage:"play.fill") }.buttonStyle(.borderedProminent).disabled(!model.effectsAvailable)
+            Divider()
+            Text("Presets").font(.subheadline.weight(.medium))
+            guideText("Save this custom pattern and brightness, then apply it later.")
+            HStack { TextField("Preset name",text:$model.presetName); Button("Save") { model.addPreset() } }
+            ForEach(model.presets) { preset in HStack { Text(preset.name).lineLimit(1); Spacer(); Button("Apply") { model.usePreset(preset); closeGuide() }; Button { model.deletePreset(preset) } label: { Image(systemName:"trash") }.help("Delete preset") } }
+            HStack { Button("Import JSON") { model.importPresets() }; Button("Export JSON") { model.exportPresets() } }
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             HStack(alignment: .center, spacing: 10) {
                 tile("lightbulb.fill", color: .orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(model.settingsOpen ? "Settings" : "LogoGlow").font(.system(size: 16, weight: .semibold))
-                    Text(model.settingsOpen ? "Preferences & integrations" : "Apple logo control").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text(model.guideOpen ? (editor?.rawValue ?? "Mode Guide") : "LogoGlow").font(.system(size: 16, weight: .semibold))
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Toggle("Logo power", isOn: Binding(get: { model.mode != .off && model.available }, set: { enabled in
                     if enabled != (model.mode != .off) { model.toggleLight() }
                 })).labelsHidden().toggleStyle(.switch).frame(width: 44, alignment: .trailing).disabled(!model.available)
-                Button { model.settingsOpen.toggle() } label: {
-                    Image(systemName: model.settingsOpen ? "chevron.left" : "gearshape")
+                Button { if model.guideOpen { closeGuide() } else { editor=nil; expandedGuide.insert(model.mode.rawValue); model.guideOpen=true } } label: {
+                    Image(systemName: model.guideOpen ? "chevron.left" : "questionmark.circle")
                         .font(.system(size: 15, weight: .medium)).frame(width: 28, height: 28)
                         .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
-                }.buttonStyle(.plain).help(model.settingsOpen ? "Back to controls" : "Settings")
+                }.buttonStyle(.plain).help(model.guideOpen ? "Back to controls" : "Mode guide and options")
             }.padding(.horizontal, 3)
-            if !model.settingsOpen {
+            if !model.guideOpen {
                 ZStack {
                     RoundedRectangle(cornerRadius: 13).fill(LinearGradient(colors: [Color(white: 0.23), Color(white: 0.105)], startPoint: .topLeading, endPoint: .bottomTrailing))
                     RoundedRectangle(cornerRadius: 13).strokeBorder(Color.white.opacity(0.10), lineWidth: 0.7)
@@ -1011,51 +1323,36 @@ private final class MicMeter {
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             ScrollView(showsIndicators: false) { VStack(alignment: .leading, spacing: 8) {
-            if model.settingsOpen {
-                sectionTitle("General")
-                Toggle("Launch at login", isOn: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) })).disabled(model.simulation)
-                Toggle("Global shortcut: Option-Command-L", isOn: Binding(get: { model.hotkeyEnabled }, set: { model.setHotkey($0) })).disabled(model.simulation)
-                Picker("Appearance",selection:$model.appearance) { ForEach(["System","Light","Dark"],id:\.self) { Text($0) } }
-                Toggle("Allow local scripts and Shortcuts",isOn:$model.scriptControl).disabled(model.simulation)
-                Text("Opt in to local CLI commands and external progress, meeting and notification signals.").font(.caption).foregroundStyle(.secondary)
-                Divider()
-                Text("Smart rules").font(.headline)
-                Toggle("Quiet hours (11 PM to 7 AM)",isOn:$model.quietHours)
-                Toggle("Agent activity",isOn:$model.autoAgents)
-                Toggle("Charging",isOn:$model.autoCharging)
-                Text("Critical and low battery rules take priority. Choose Smart mode to activate these rules.").font(.caption).foregroundStyle(.secondary)
-                Text("Foreground app rules (Smart fallback)").font(.subheadline.weight(.medium))
-                TextField("Bundle ID, e.g. com.apple.Safari",text:$model.appBundleID)
-                HStack { Slider(value:$model.appBrightness,in:0.05...1,step:0.05); Text("\(Int(model.appBrightness*100))%"); Button("Add") { model.saveAppRule() } }
-                ForEach(model.appRules.keys.sorted(),id:\.self) { id in HStack { Text(id).font(.caption).lineLimit(1); Spacer(); Text("\(Int((model.appRules[id] ?? 0)*100))%"); Button { model.removeAppRule(id) } label: { Image(systemName:"trash") } } }
-                Divider()
-                Text("Agent integration").font(.headline)
-                Text("Opt in to edit local agent hook configuration. Backups are created; restart agents and review Codex hook trust.").font(.caption).foregroundStyle(.secondary)
-                ForEach(["claude","codex"],id:\.self) { agent in
-                    HStack { Text(agent == "claude" ? "Claude Code" : "Codex"); Spacer(); Button("Connect") { model.agentIntegration("connect",agent) }; Button("Disconnect") { model.agentIntegration("disconnect",agent) } }.disabled(model.simulation)
-                }
-                Divider()
-                Text("Presets").font(.headline)
-                HStack { TextField("Preset name",text:$model.presetName); Button("Save") { model.addPreset() } }
-                ForEach(model.presets) { preset in HStack { Text(preset.name).lineLimit(1); Spacer(); Button("Apply") { model.usePreset(preset); model.settingsOpen=false }; Button { model.deletePreset(preset) } label: { Image(systemName:"trash") }.help("Delete preset") } }
-                HStack { Button("Import JSON") { model.importPresets() }; Button("Export JSON") { model.exportPresets() } }
-                Divider()
-                sectionTitle("Lid lighting")
-                lidControls
-                Text("Sleep Light takes priority when both are enabled. True sleep turns the logo off.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Show me for 10 seconds") { model.showSleepPreview() }.disabled(!model.effectsAvailable || model.mode == .off)
-                Divider()
-                Button("Copy diagnostics") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(model.diagnostics(), forType: .string) }
-                Button("Back to controls") { model.settingsOpen = false }
+            if model.guideOpen {
+                if let editor {
+                    VStack(alignment:.leading,spacing:10) {
+                        guideText(editor.detail)
+                        HStack {
+                            Spacer()
+                            Image(systemName:"apple.logo").font(.system(size:34))
+                                .foregroundStyle(Color.white.opacity(0.10+0.90*model.factor))
+                                .shadow(color:.white.opacity(model.factor*0.6),radius:9)
+                            Spacer()
+                        }.frame(height:64).background(Color(white:0.14),in:RoundedRectangle(cornerRadius:10))
+                        .accessibilityLabel("Live logo preview")
+                        modeOptions(editor)
+                        Button("All modes and help") { self.editor=nil; expandedGuide.insert(editor.rawValue) }
+                    }.padding(12).frame(maxWidth:.infinity,alignment:.leading)
+                        .background(Color.primary.opacity(0.055),in:RoundedRectangle(cornerRadius:12))
+                } else { modeGuide }
             } else {
                 group {
                     HStack(spacing: 9) {
                         Image(systemName: "sun.min").foregroundStyle(.secondary)
-                        Slider(value: $model.brightness, in: 0.05...1, step: 0.01)
-                            .accessibilityLabel("Logo brightness")
-                            .disabled(!model.effectsAvailable || model.mode == .off || model.mode == .automatic)
+                        Slider(value: Binding(get: { model.effectiveBrightness }, set: { model.brightness = $0 }), in: (model.followingScreen ? 0.0 : 0.05)...1.0, step: 0.01)
+                            .accessibilityLabel(model.followingScreen ? "Screen-linked logo brightness" : "Logo brightness")
+                            .disabled(!model.effectsAvailable || model.mode == .off || model.mode == .automatic || model.followingScreen)
                         Image(systemName: "sun.max").font(.system(size: 18)).foregroundStyle(.secondary)
                     }.padding(.horizontal, 12).padding(.vertical, 12)
+                    rowDivider()
+                    toggleRow("Follow Screen Brightness", symbol: "sun.min", color: .gray,
+                        value: $model.followScreenBrightness, disabled: !model.effectsAvailable)
+                        .help("Follow the built-in screen brightness. Turn off to restore independent logo brightness.")
                     rowDivider()
                     modeRow(.battery)
                     rowDivider()
@@ -1065,9 +1362,11 @@ private final class MicMeter {
                 lidControls
                 sectionTitle("Effects")
                 modeGroup([.breathe, .heartbeat, .music, .mic, .pattern])
+                sectionTitle("Morse Code")
+                morsePlayer
                 foldHeader("Activity", expanded: $showActivity)
-                if showActivity || [.agents,.performance,.focus,.progress,.meeting,.notifications].contains(model.mode) {
-                    modeGroup([.agents, .performance, .focus, .progress, .meeting, .notifications])
+                if showActivity || [.performance,.focus,.progress,.meeting,.notifications].contains(model.mode) {
+                    modeGroup([.performance, .focus, .progress, .meeting, .notifications])
                 }
                 foldHeader("Advanced", expanded: $showAdvanced)
                 if showAdvanced || [.smart,.automatic].contains(model.mode) { modeGroup([.smart, .automatic]) }
@@ -1075,11 +1374,11 @@ private final class MicMeter {
 
 
             }
-            if !model.featureStatus.isEmpty { Text(model.featureStatus).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true) }
-            if model.settingsOpen || !model.available || model.status.contains("rejected") || model.status.contains("could not") || model.status.contains("Automatic mode selected") || model.status.contains("unavailable") { Text(model.status).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if model.guideOpen && !model.featureStatus.isEmpty { Text(model.featureStatus).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true) }
+            if model.guideOpen || !model.available || model.status.contains("rejected") || model.status.contains("could not") || model.status.contains("Automatic mode selected") || model.status.contains("unavailable") || model.status.contains("denied") || model.status.contains("not confirmed") { Text(model.status).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }.toggleStyle(.switch).padding(.bottom, 4) }
             Divider().opacity(0.7)
-            if !model.settingsOpen {
+            if !model.guideOpen {
                 toggleRow("Launch at Login", symbol: "arrow.clockwise", color: .gray,
                     value: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }), disabled: model.simulation)
                 Divider().opacity(0.7)
@@ -1087,9 +1386,9 @@ private final class MicMeter {
             HStack {
                 Button { NSApp.terminate(nil) } label: { Label("Quit LogoGlow", systemImage: "power").font(.system(size: 12, weight: .medium)) }.buttonStyle(.plain).keyboardShortcut("q", modifiers: .command)
                 Spacer()
-                Text("v1.0.4").font(.caption2).foregroundStyle(.secondary)
+                Text("v1.1.2").font(.caption2).foregroundStyle(.secondary)
             }.padding(.horizontal, 5)
-        }.padding(14).frame(width: 350, height: min(700, max(420, (NSScreen.main?.visibleFrame.height ?? 760) - 50))).preferredColorScheme(model.appearance == "Light" ? .light : model.appearance == "Dark" ? .dark : nil).onAppear { model.start() }
+        }.padding(14).frame(width: 350, height: min(700, max(420, (NSScreen.main?.visibleFrame.height ?? 760) - 50))).onAppear { model.start() }
 
     }
 }
@@ -1101,6 +1400,8 @@ private final class MicMeter {
 @main @MainActor struct LogoGlowApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     var body: some Scene {
-        MenuBarExtra("LogoGlow", systemImage: "lightbulb.led") { ControlPanel(model: LogoModel.shared) }.menuBarExtraStyle(.window)
+        let filledSymbol = NSImage(systemSymbolName: "lightbulb.led.fill", accessibilityDescription: nil) != nil
+            ? "lightbulb.led.fill" : "lightbulb.fill"
+        MenuBarExtra("LogoGlow", systemImage: filledSymbol) { ControlPanel(model: LogoModel.shared) }.menuBarExtraStyle(.window)
     }
 }

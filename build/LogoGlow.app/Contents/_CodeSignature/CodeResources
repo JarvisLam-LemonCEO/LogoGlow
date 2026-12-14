@@ -6,15 +6,11 @@
 	<dict>
 		<key>Resources/LogoGlow.icns</key>
 		<data>
-		A/YkKKP6j1T3XPnJzIQtuYfV/dE=
-		</data>
-		<key>Resources/agents.py</key>
-		<data>
-		uLAMzgyl84JVQGRO9zq831pBNM8=
+		NGJE2uwMN/hQna4JjrEsU96NA1M=
 		</data>
 		<key>Resources/logoglowctl.py</key>
 		<data>
-		ljD+qeKeo+Z4CjuY2q6N9vihrNM=
+		5FbDdty8pEMBKxd4iN5+g26hnPo=
 		</data>
 	</dict>
 	<key>files2</key>
@@ -23,30 +19,23 @@
 		<dict>
 			<key>cdhash</key>
 			<data>
-			bjJWK9HTtIVYes8bJ/y4841Mhm4=
+			aPzcNYVmflH6EVv2roseSWMXHAs=
 			</data>
 			<key>requirement</key>
-			<string>cdhash H"6e32562bd1d3b485587acf1b27fcb8f38d4c866e"</string>
+			<string>cdhash H"68fcdc3585667e51fa115bf6ae8b1e4963171c0b"</string>
 		</dict>
 		<key>Resources/LogoGlow.icns</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			3y7TtY+oOc/Pm+jdknExN6y6xnvLngpc+jbJvVksZtE=
-			</data>
-		</dict>
-		<key>Resources/agents.py</key>
-		<dict>
-			<key>hash2</key>
-			<data>
-			PUs6DFx0/GE4Tj3I14fGUGkIEHZvwfhtrd9Kdvm6sA8=
+			vBjyeCTSV3XGf2KK06xz6YqtF6dqsk1IslqX0fNmol8=
 			</data>
 		</dict>
 		<key>Resources/logoglowctl.py</key>
 		<dict>
 			<key>hash2</key>
 			<data>
-			Forii6k3BEtP6DMr2VBK36nntFuJdCyq4BCs3bjhbvY=
+			HCpP/WRCNGo215UMUAvCLbVAIkx9wyGEwbs/fleIOyU=
 			</data>
 		</dict>
 	</dict>

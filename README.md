@@ -1,72 +1,95 @@
-# LogoGlow 1.0.4 — Release candidate
+# LogoGlow 1.1.2 — Release candidate
 
-Native SwiftUI menu-bar app for compatible MacBook Pro models with the illuminated Apple logo / PROLED XDR. Source release, not affiliated with Apple or Backglow. No subscriptions, network service, privileged helpers, or SIP changes. **Not yet a verified stable hardware release:** portable tests and Swift syntax checks passed on Linux; macOS SDK compilation, physical LED behavior, app permissions and DMG installation still need verification on a Mac. Version 1.0.4 removes the separate battery preference and session buttons: enabling either lid effect automatically prepares a bounded keep-awake session on AC or battery. Do not distribute as a tested stable release until the acceptance checklist passes.
+Native SwiftUI menu-bar app for compatible MacBook Pro models with the illuminated Apple logo / PROLED XDR. Source release, not affiliated with Apple or Backglow. No subscriptions, network service, privileged helpers, or SIP changes. **Not yet a verified stable hardware release:** portable tests and Swift syntax checks passed on Linux; macOS SDK compilation, physical LED behavior, app permissions and DMG installation still need verification on a Mac. Version 1.1.0 adds optional full-range Follow Screen Brightness and retains the audio-only Core Audio taps and live input diagnostics introduced in 1.0.8; the compact Morse player and mode editors are retained. Agents and the old Settings page remain removed. Closed-lid behavior is retained from 1.0.4. Do not distribute as a tested stable release until the acceptance checklist passes.
+
+## What's new in 1.1.2
+
+- Solid filled LED bulb menu bar symbol, with a filled standard bulb fallback. macOS supplies the menu bar tint. The Finder/DMG icon and all lighting behavior are unchanged.
+
+## What's new in 1.1.1
+
+- New minimalist black MacBook icon with white backlight and a glowing Apple logo. The 1024 px PNG master and multi-resolution ICNS are included in `Resources/`; the build and DMG scripts install the ICNS automatically.
+- Lighting behavior and preferences are unchanged from 1.1.0.
+
+## What's new in 1.1.0
+
+- Optional **Follow Screen Brightness** switch below the main brightness slider, replacing the old minimum-only switch. Off by default (old preference is not migrated). With it on, the built-in screen brightness is sampled every 0.25 seconds; brightness keys, Control Center and automatic display adjustment change the logo target in Steady and the ceiling for other effects. The slider shows the linked level and is disabled while linked; turning the switch off restores the saved independent slider. At 0.5% or below the logo temporarily switches off; at 2% or above it resumes. Missing samples retain the last valid reading, or the manual level before the first reading. Manual Off, Smart darkness and native Automatic mode retain priority. Closed-lid lighting uses manual brightness and its existing safeguards. The screen level is read, not changed. Quitting releases temporary Off; manual Off remains persistent. Hardware restrictions and fade latency can limit actual output.
+
+
+- Retained from 1.0.8: audio-only Core Audio taps replace the old screen-recording permission path. A live input meter and status distinguish device startup from usable audio. Requires macOS 14.2+ and a current macOS SDK.
+
+- Use the sliders icon beside Pattern, Notifications or Music to open that mode directly. The question mark still opens the full Mode Guide. The main menu retains single-line toggles.
+- Pattern: seven editable waveforms, cycle, minimum and peak brightness, saved pattern presets and a Play pattern button.
+- Notifications: eight light styles, cycle, minimum, peak and alert duration (2–20 seconds); Test light previews locally without granting script access.
+- Morse Code: dedicated main-menu section with inline text field, circular Play/Stop and Repeat buttons. New installations start with SOS and one-shot playback. Saved preferences are retained. The Mode Guide retains notation and adjustable dot duration.
+- Music: selected mode remains on while waiting for authorization or recovering from capture errors. A separate status and Retry audio button distinguish selection from active audio capture. The old v1.0.5 disclosure closure compiler fix is preserved.
 
 ## Build and install on your Mac
 
 1. Quit previous LogoGlow and any other logo utility. Select Automatic first if the old app is holding a fade. Avoid running two controllers together.
-2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.0.4` folder onto Terminal, then press Return.
+2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.1.2` folder onto Terminal, then press Return.
 3. Install Apple command-line tools if not already installed: `xcode-select --install`.
 4. Build and open:
 
 ```sh
-bash build.sh
-open build/LogoGlow.app
+bash build.sh && open build/LogoGlow.app
 ```
 
 For a drag-and-drop DMG instead:
 
 ```sh
 bash package.sh
-open dist/LogoGlow-1.0.4-$(uname -m).dmg
+open dist/LogoGlow-1.1.2-$(uname -m).dmg
 ```
 
 Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The UI targets macOS 14+, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
 
-## Refined toggle-based menu (1.0.4)
+## Refined toggle-based menu (1.1.0)
 
-The header has a master LogoGlow switch and Settings button. The live preview no longer overlays a percentage. The brightness slider uses small and large sun icons. Battery, Charging, Lid Lighting, Effects, Activity and Advanced use matching icon tiles, row spacing, switch widths and section labels. The preview fills the panel width, and Activity and Advanced collapse by default. The panel adapts its height to the visible screen, with a fixed header and footer. Effects are mutually exclusive: enabling a different mode turns off the previous one; turning the active mode off returns to Steady (Automatic if advanced hardware control is unavailable). Steady is the default when no effect is selected. The master switch turns the logo off persistently and restores the previous supported mode when turned on. Audio capture is not restored automatically after relaunch. Settings for the active mode appear directly beneath its toggle. Launch at Login and Quit remain accessible at the bottom. All 17 existing modes are retained; the master switch represents Off and Steady is the baseline.
+The header has a master LogoGlow switch and a **? Mode Guide** button. The main menu has single-line, mutually exclusive mode toggles, a compact Morse Code player, a percentage-free logo preview, a brightness slider, Launch at Login and Quit. Activity and Advanced collapse by default. No descriptions or expanded mode controls appear after toggling. A compact clickable lid-status icon and essential error messages remain for troubleshooting and safety.
+
+The old Settings page is removed. Click **?** for the Mode Guide: every mode has an expandable description and, where applicable, its own controls. When opened, the guide expands the active mode. The back arrow returns to the main menu. The app follows system Light/Dark appearance. Turning an effect off returns to Steady (Automatic if advanced hardware is unavailable). Manual Off persists, and audio capture does not resume on relaunch. Agents is replaced by Morse Code, retaining 17 modes in total. Legacy agent selection and saved agent presets migrate to Steady.
 
 ## Lighting modes
 
 | Mode | Behavior |
 | --- | --- |
-| Steady | Adjustable logo brightness using an independent mapping and fade level. |
+| Steady | Adjustable logo brightness using an independent mapping and fade level; optionally follows the built-in display. |
 | Off | Persistent manual off; stays off after quitting. |
 | Breathe | Default 5-second cycle; adjustable 3–10 seconds; nonzero trough. |
 | Battery | Brightness follows remaining battery charge. |
 | Mic | Room sound envelope; requires microphone access. |
 | Music | System audio with Adaptive, Bass, Rhythm, Ambient and Drop response styles; adjustable strength and brightness ceiling. |
-| Agents | Claude Code/Codex local hook state; dim idle, gentle pulse during work, double blink for attention. |
+| Morse Code | Converts editable text into dots and dashes; adjustable dot length, repeating or one-shot playback. |
 | Charging | Breathes while charging, steady on AC when not charging, dim when unplugged. |
 | Performance | Total CPU utilization from Mach counters; not GPU utilization. |
 | Heartbeat | Soft double-pulse curve. |
-| Pattern | Breathe, Heartbeat, Wave or Double pulse; set cycle duration and minimum as a fraction of the selected brightness ceiling. |
+| Pattern | Seven patterns: Breathe, Heartbeat, Wave, Double pulse, Single pulse, Slow rise, Beacon. Set cycle duration, minimum of peak and peak of the main brightness ceiling. |
 | Focus | 1–120 minute timer; dims over the session and softly pulses briefly on completion. |
 | Progress | Explicit local integration reports progress 0–1; dim while waiting. |
 | Meeting | Explicit local integration reports meeting state; dim while waiting. |
-| Notifications | Explicit local integration triggers up to 12 seconds of soft pulses; does not monitor Notification Center. |
+| Notifications | Eight customizable light styles; 2–20 second alert duration; explicit local integration, no Notification Center monitoring. |
 | Smart | Priority rules (below). |
 | Automatic | Restore Apple's normal lighting behavior. |
 
 All animations are approximations using hardware fades. The live preview reflects the fade factor, not calibrated physical luminance; no percentage is displayed on the preview. Ambient safety limits, protected system states, zero screen brightness, or true sleep can override logo brightness. There is no RGB hardware control. Fast beat or pattern timing can lag due to hardware latency; no rapid strobe is included.
 
-## Settings and profiles
+## Mode Guide and mode-specific options
 
 - **Launch at login:** uses Apple's `SMAppService`. If approval is required, enable LogoGlow in System Settings > General > Login Items. Install the app in Applications first.
-- **Global keyboard shortcut:** opt-in Option-Command-L toggles between Off and the previous mode in the current session. Registration can fail if another app uses the shortcut. It does not monitor typing or request Accessibility.
-- **Appearance:** System, Light or Dark. No custom Liquid Glass UI.
-- **Presets:** save up to 50 named mode/brightness/pattern configurations; apply, delete, import or export JSON. Imported data is range-validated. Presets do not include script permissions, login items or agent hook changes. Music response style is a separate preference.
-- **Smart:** opt-in by choosing Smart mode. Priority: critical battery (<=5%, unplugged) turns the logo off; quiet hours (23:00–07:00, configurable on/off) turn it off; low battery (<20%, unplugged) dims; active agents take precedence over charging; otherwise foreground-app brightness or Steady. Manually choosing another mode exits Smart. Smart's temporary dark state is restored to normal lighting when quitting cleanly; manual Off remains off. No microphone or system-audio capture starts automatically from Smart. The rules do not watch music playback or infer meeting activity.
-- **Foreground app rules:** enter a bundle identifier, e.g. `com.apple.Safari`, choose brightness, Add. Applies only as a Smart fallback after higher-priority rules. No foreground-app history is stored. To find an app bundle ID, use `osascript -e 'id of app "Safari"'` (replace Safari as needed).
-- **Lit with Lid Closed / Sleep Light:** separate opt-in toggles on the main menu and in Settings; see limitations below.
+- **Steady / global keyboard shortcut:** opt-in Option-Command-L toggles between Off and the previous mode in the current session. Registration can fail if another app uses the shortcut. It does not monitor typing or request Accessibility.
+- **Appearance:** follows the macOS system appearance automatically; the separate appearance picker is removed.
+- **Pattern / Presets:** save up to 50 named pattern/brightness configurations; apply, delete, import or export JSON. Imported data is range-validated. Older valid presets, including Morse presets, can still be loaded. Presets do not include script permissions or login items. Music response style is a separate preference.
+- **Smart:** opt-in by choosing Smart mode. Priority: critical battery (<=5%, unplugged) turns the logo off; quiet hours (23:00–07:00, configurable on/off) turn it off; low battery (<20%, unplugged) dims; charging (if enabled); otherwise foreground-app brightness or Steady. Manually choosing another mode exits Smart. Smart's temporary dark state is restored to normal lighting when quitting cleanly; manual Off remains off. No microphone or system-audio capture starts automatically from Smart. The rules do not watch music playback or infer meeting activity.
+- **Smart / foreground app rules:** enter a bundle identifier, e.g. `com.apple.Safari`, choose brightness, Add. Applies only as a Smart fallback after higher-priority rules. No foreground-app history is stored. To find an app bundle ID, use `osascript -e 'id of app "Safari"'` (replace Safari as needed).
+- **Lit with Lid Closed / Sleep Light:** separate opt-in toggles on the main menu; status and instructions in the guide; see limitations below.
 - **Diagnostics:** copy hardware mapping, fade state, selected mode and status for troubleshooting.
 
 ## Independent brightness and recovery
 
 The controller reads the original `LEPWMBrightnessNitsMapping`, saves it in app preferences, installs a flat mapping, and requests DisplayServices to rewrite the existing built-in display brightness unchanged so CoreBrightness refreshes its mapping. The desired LED level is set with a hardware fade factor. It does not deliberately change your screen brightness. Mapping feedback is checked (`PWMNitsPreRestriction`); if it cannot be installed or confirmed, the controller falls back to Automatic instead of claiming independent control. The original mapping is restored when pausing, selecting Off/Automatic or quitting. If an unknown flat mapping is already installed and no backup exists, the app refuses to guess a factory calibration. Quit other LED controllers and reboot first.
 
-If brightness still follows the screen, use Settings > Copy diagnostics. Keep ambient light constant when testing. Physical LED output can be inspected with `ioreg -r -n bklb-backlight@0 -w0` (read only). If stuck after a crash or force quit, reopen LogoGlow, choose Automatic, quit normally, and restart if necessary. Apple's documented manual commands are `sudo defaults delete com.apple.CoreBrightness LEBacklightMode` (restore default) and `sudo defaults write com.apple.CoreBrightness LEBacklightMode -int 0` (off). These affect all accounts; LogoGlow does not run them. Use them only if needed and with Apple's guidance.
+If brightness still follows the screen, use Mode Guide > Copy diagnostics. Keep ambient light constant when testing. Physical LED output can be inspected with `ioreg -r -n bklb-backlight@0 -w0` (read only). If stuck after a crash or force quit, reopen LogoGlow, choose Automatic, quit normally, and restart if necessary. Apple's documented manual commands are `sudo defaults delete com.apple.CoreBrightness LEBacklightMode` (restore default) and `sudo defaults write com.apple.CoreBrightness LEBacklightMode -int 0` (off). These affect all accounts; LogoGlow does not run them. Use them only if needed and with Apple's guidance.
 
 ## Lit with Lid Closed and Sleep Light
 
@@ -78,38 +101,57 @@ If brightness still follows the screen, use Settings > Copy diagnostics. Keep am
 
 The separate `LogoGlowLidGuard` executable uses two IOPM assertions and the undocumented root-domain clamshell sleep switch, following documented reverse-engineering of [LogoLight](https://github.com/Ark0N/LogoLight/blob/main/docs/corebrightnessd.md) and [Apple XNU](https://github.com/apple-oss-distributions/xnu/blob/main/iokit/Kernel/RootDomainUserClient.cpp). This is a temporary system-wide lid-sleep override, not true sleep lighting. It needs no sudo, persistent `pmset` changes, privileged helper or SIP changes. The guard requires a heartbeat from the app; it attempts cleanup on pipe EOF, missing heartbeat, time limit, unknown power source, low/unknown battery, serious thermal pressure, or display attachment. Normal app exit, actual sleep, master Off, and reopening the lid also end the temporary session. The app attempts emergency cleanup if the helper exits abnormally and blocks further preparation if cleanup fails. The guard avoids clearing the shared sleep bit if an external display is online, so ordinary clamshell mode can continue. Do not run competing lid-sleep utilities during a session. If both processes are forcibly killed, or cleanup fails, restart before transporting the Mac. Never close the Mac in a bag while lid lighting is enabled. Lock the screen manually if needed; overriding lid sleep can change normal lock behavior.
 
-The controller preserves an already-applied brightness map through lid closure, re-applies the logo-specific clamshell override while eligible, and keeps the keyboard dark. Both modes remain dependent on the private CoreBrightness interface, power management, and LED hardware limits. True sleep turns off the LED. Actual Mac compilation and tests are pending; automatic preparation alone does not prove the previous physical LED failure is fixed. If the light fails, reopen the lid, disable both switches, choose Automatic and copy diagnostics from Settings. If sleep behavior is abnormal, restart the Mac. Preview the breathing effect for ten seconds in Settings with the lid open.
+The controller preserves an already-applied brightness map through lid closure, re-applies the logo-specific clamshell override while eligible, and keeps the keyboard dark. Both modes remain dependent on the private CoreBrightness interface, power management, and LED hardware limits. True sleep turns off the LED. Actual Mac compilation and tests are pending; automatic preparation alone does not prove the previous physical LED failure is fixed. If the light fails, reopen the lid, disable both switches, choose Automatic and copy diagnostics from the Mode Guide. If sleep behavior is abnormal, restart the Mac. Preview the breathing effect for ten seconds in Mode Guide > Lid lighting with the lid open.
 
 ## Audio privacy and permissions
 
-Mic mode uses AVAudioEngine and requires microphone permission. Music uses ScreenCaptureKit system audio, requires the macOS Screen & System Audio Recording permission, and registers no video frame output. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
+Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 14.2 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
 
-## Agent setup
+## Music permission troubleshooting
 
-Stop agent sessions first. In LogoGlow Settings use Connect / Disconnect beside Claude Code or Codex. Or from source:
+1. Quit all previous copies of LogoGlow. Install the new app in /Applications and launch that copy consistently.
+2. Enable Music and allow System Audio Recording when macOS asks. Core Audio requests permission itself, without screen capture preflight calls.
+3. Play a song and open the Music editor. The input level and status distinguish no callbacks, silence and receiving audio. Silence alone cannot establish whether permission was denied.
+4. Check System Settings > Privacy & Security > Screen & System Audio Recording, including the system-audio-only section if shown. Quit and reopen if macOS asks, select Music again, or click Retry audio. Do not disable system security or grant unrelated microphone access.
+5. If music is audible but the input meter stays empty, copy diagnostics and note the output device and macOS version. If the meter responds but the logo does not, check Steady mode and the independent mapping status. Ad-hoc builds may need new permission when replaced.
+
+Apple reference: https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps
+
+## Pattern and Notifications editors
+
+Open the sliders icon next to Pattern or Notifications (expand Activity for Notifications). Select a waveform from the menu. Adjust cycle duration (2–15 s), minimum as a percentage of the peak, and peak as a percentage of the main slider. Hardware fades have an approximately 2% lower bound; brightness is not calibrated physical luminance. The graph shows one normalized cycle; the logo preview shows the live fade factor. Click Play pattern to activate the configured pattern; changes apply live when selected. Use Presets to save and load patterns.
+
+Notifications has a separate independent configuration, an additional Steady style and an alert duration of 2–20 seconds. Test light selects Notifications and starts a local preview; Stop test stops that preview. After the alert ends the logo returns to its dim waiting state. A real incoming signal uses its own expiry and the selected alert duration, whichever ends first. The configuration is saved automatically; testing does not enable local scripts or read other apps. Enable the local integration explicitly for actual signals.
+
+## Morse Code
+
+1. Find the dedicated Morse Code section in the main menu, directly below Effects. No separate toggle or editor is required.
+2. Type a message (up to 80 normalized characters). Lowercase is converted to uppercase and whitespace normalized. Supported: A–Z, 0–9, spaces, `. , ? ! / - ( ) @ '`. The live notation preview in the Mode Guide shows the text as dots and dashes.
+3. Optionally open ? → Morse Code to adjust Dot length (0.60–1.50 seconds, default 0.75); a dash is three times as long. Intra-letter gaps are one unit, letter gaps three, word gaps seven, and the repeat pause seven.
+4. Press **Play** (or Return) to validate, save and immediately play the current draft. Invalid text shows an error and does not replace the last valid playback. Stop ends playback and returns to Steady. Click the circular Repeat button (highlighted when enabled) to loop; otherwise playback returns to Steady after one transmission. New installations default to one-shot; previous repeat preferences are retained. Use the main brightness slider to set the peak.
+
+The LED uses near-dark gaps (2% fade factor) instead of repeatedly changing the persistent power mode. The pattern is approximate on physical hardware: actual timing depends on the private fade interface. Lock/sleep interrupts normal effects; playback restarts from the beginning when eligible again. Closed-lid steady/breathing overrides take precedence. No audio, networking or message transmission beyond the physical light. Avoid flashing around photosensitive people.
+
+## Remove previously installed agent hooks (optional migration)
+
+Agents is no longer a mode, Smart no longer reads agent activity, and the app no longer installs or polls agent hooks. No coding-agent configuration is modified automatically. If you previously connected either agent, stop agent sessions and run the matching cleanup command from the extracted source folder:
 
 ```sh
-/usr/bin/python3 Hooks/agents.py connect claude
-/usr/bin/python3 Hooks/agents.py connect codex
+/usr/bin/python3 Migration/remove-legacy-agent-hooks.py claude
+/usr/bin/python3 Migration/remove-legacy-agent-hooks.py codex
 ```
 
-This opt-in operation edits local `~/.claude/settings.json` or `~/.codex/hooks.json`, respecting CLAUDE_CONFIG_DIR and CODEX_HOME for Terminal invocations. Existing unrelated hook handlers are retained; timestamped backups are created. Review changes, restart agents, and trust Codex hooks via `/hooks` or its hook review UI. No automatic approval of commands. Hooks persist only hashed session ID in filename, state, agent name and timestamp; prompts/code/transcripts are not saved. Attention expires after 15 minutes, other states after 30 minutes, and multiple sessions are supported. Agent events depend on version and trusted local hooks; some permission/question states may not emit events. Additional agents (Cursor, Gemini CLI, Copilot, OpenCode) are not implemented. To uninstall hooks:
-
-```sh
-/usr/bin/python3 Hooks/agents.py disconnect claude
-/usr/bin/python3 Hooks/agents.py disconnect codex
-```
-
-The helper remains in Application Support for other connected agents. After disconnecting both, it can be deleted manually. No agent configuration is touched merely by installing the app.
+The migration removes only the old LogoGlow hook commands, preserves unrelated configuration and creates backups. Review the changes and restart the affected agents. After both are disconnected, you can manually remove the obsolete `~/Library/Application Support/LogoGlow/Agents` folder. New installations do not need these commands.
 
 ## Local CLI / macOS Shortcuts
 
-Enable **Allow local scripts and Shortcuts** in Settings. Run the app. Commands are local single-command mailbox messages and expire after 30 seconds; the app ignores old commands present when enabling control or launching. Wait between commands (at least 0.5 seconds) so the mailbox isn't overwritten before polling. No localhost server, network port, or authentication service. Any process under your user account can write these files, so leave this setting off unless needed.
+Enable **Allow local scripts and Shortcuts** in Mode Guide > Local integrations. Run the app. Commands are local single-command mailbox messages and expire after 30 seconds; the app ignores old commands present when enabling control or launching. Wait between commands (at least 0.5 seconds) so the mailbox isn't overwritten before polling. No localhost server, network port, or authentication service. Any process under your user account can write these files, so leave this setting off unless needed.
 
 From source directory:
 
 ```sh
 /usr/bin/python3 Hooks/logoglowctl.py mode Steady
+/usr/bin/python3 Hooks/logoglowctl.py mode "Morse Code"
 /usr/bin/python3 Hooks/logoglowctl.py brightness 45
 /usr/bin/python3 Hooks/logoglowctl.py toggle
 /usr/bin/python3 Hooks/logoglowctl.py focus 25
@@ -126,7 +168,7 @@ To drive progress, meeting and notification modes, select the corresponding mode
 /usr/bin/python3 Hooks/logoglowctl.py signal notification 1 --ttl 12
 ```
 
-Progress updates should be sent periodically; meeting active must be refreshed before TTL expires. Notification pulses last at most 12 seconds. There is no automatic detection of Zoom, FaceTime, Teams, Notification Center, downloads or exports; the above are explicit integration points. Signal values 0–1, TTL 1–3600 seconds. Local JSON lives in `~/Library/Application Support/LogoGlow/Control`. Disable script control to ignore all incoming signals.
+Progress updates should be sent periodically; meeting active must be refreshed before TTL expires. Notification effects last for the configured 2–20 seconds, or less if the signal expires sooner (the example uses a 12-second TTL). There is no automatic detection of Zoom, FaceTime, Teams, Notification Center, downloads or exports; the above are explicit integration points. Signal values 0–1, TTL 1–3600 seconds. Local JSON lives in `~/Library/Application Support/LogoGlow/Control`. Disable script control to ignore all incoming signals.
 
 ## Simulation and portable tests
 
@@ -136,20 +178,18 @@ bash test.sh
 LOGOGLOW_SIMULATE=1 ./build/LogoGlow.app/Contents/MacOS/LogoGlow
 ```
 
-Simulation uses separate preferences, does not load/write CoreBrightness or request audio capture, and disables CLI, login, hotkey and agent configuration. It synthesizes levels and power state; it does not simulate a real closed lid. Portable tests cover audio onset/silence, bounded patterns, Smart priority, signal expiration, preset encoding/validation, Python command validation, agent-hook idempotence/backup/privacy, and closed-lid power/display eligibility, standalone AC eligibility, battery, thermal and timeout guards. The Objective-C helper, kernel calls, watchdog cleanup and real sleep transitions cannot be executed on Linux. Swift syntax parse is not macOS type checking. Run `bash build.sh` on macOS to test compilation and `bash package.sh` for the DMG. See `RELEASE_CHECKLIST.md` for hardware acceptance.
+Simulation uses separate preferences, does not load/write CoreBrightness or request audio capture, and disables CLI, login and hotkey configuration. It synthesizes levels and power state; it does not simulate a real closed lid. Portable tests cover audio onset/silence, bounded patterns, Smart priority, signal expiration, preset encoding/validation, Python command validation, Morse encoding, timing, validation and legacy hook cleanup, and closed-lid power/display eligibility, standalone AC or battery eligibility, battery, thermal and timeout guards. The Objective-C helper, kernel calls, watchdog cleanup and real sleep transitions cannot be executed on Linux. Swift syntax parse is not macOS type checking. Run `bash build.sh` on macOS to test compilation and `bash package.sh` for the DMG. See `RELEASE_CHECKLIST.md` for hardware acceptance.
 
 ## Remaining release gates / scope exclusions
 
 - macOS SDK type checking, physical PROLED hardware validation, audio latency measurements, permission behavior, login item and global shortcut verification, DMG verification on a Mac.
-- Developer ID signing and notarization require your Apple Developer credentials. No automated update checker (no release server or signed update feed exists), no GPU meter, no unsupported extra agent hooks, no automatic meeting/notification/download detection, no true sleep LED, no native Shortcuts intents or AppleScript dictionary, no audio delay calibration.
+- Developer ID signing and notarization require your Apple Developer credentials. No automated update checker (no release server or signed update feed exists), no GPU meter, no automatic meeting/notification/download detection, no true sleep LED, no native Shortcuts intents or AppleScript dictionary, no audio delay calibration.
 - Release candidate uses private CoreBrightness interfaces; future macOS compatibility cannot be guaranteed. Restore Automatic if hardware effects fail. Do not distribute as stable until acceptance checklist passes.
 
 ## References
 
 - Apple Support logo control: https://support.apple.com/en-us/149248
 - LogoLight (MIT) reverse-engineering notes: https://github.com/Ark0N/LogoLight/blob/main/docs/corebrightnessd.md
-- Apple ScreenCaptureKit: https://developer.apple.com/documentation/screencapturekit
+- Apple Core Audio taps: https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps
 - Apple SMAppService: https://developer.apple.com/documentation/servicemanagement/smappservice
-- Claude Code hooks: https://code.claude.com/docs/en/hooks
-- Codex hooks: https://learn.chatgpt.com/docs/hooks
 - Backglow feature behavior for comparison: https://backglow.app/
