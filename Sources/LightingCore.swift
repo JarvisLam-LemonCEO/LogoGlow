@@ -116,3 +116,35 @@ struct ScreenFollowGate {
     }
     func effective(manual: Double) -> Double { dark ? 0 : (level ?? clamp(manual)) }
 }
+
+
+// Require a stable installed app location before changing a login registration.
+// Standardizing and resolving the paths prevents a symlink into a DMG/build
+// directory from looking like an installed copy.
+func loginInstallLocationAllowed(bundle: URL, home: URL) -> Bool {
+    let actual = bundle.standardizedFileURL.resolvingSymlinksInPath()
+    guard actual.pathExtension.lowercased() == "app" else { return false }
+    let parent = actual.deletingLastPathComponent().path
+    let system = URL(fileURLWithPath: "/Applications", isDirectory: true).resolvingSymlinksInPath().path
+    let personal = home.appendingPathComponent("Applications", isDirectory: true).standardizedFileURL.resolvingSymlinksInPath().path
+    return parent == system || parent == personal
+}
+
+enum LoginRegistrationState: String {
+    case enabled, requiresApproval, notRegistered, notFound, unknown
+    var registered: Bool { self == .enabled || self == .requiresApproval }
+    var approved: Bool { self == .enabled }
+    func needsChange(to enabled: Bool) -> Bool { enabled ? !registered : registered || self == .unknown }
+}
+
+// Default registration is a one-time attempt, not a persistent enforcement rule.
+enum DefaultLoginAction { case deferUntilInstalled, keepExisting, register }
+func defaultLoginAction(installed: Bool, handled: Bool, state: LoginRegistrationState) -> DefaultLoginAction {
+    guard installed else { return .deferUntilInstalled }
+    guard !handled else { return .keepExisting }
+    switch state {
+    case .notRegistered, .notFound: return .register
+    case .enabled, .requiresApproval: return .keepExisting
+    case .unknown: return .deferUntilInstalled
+    }
+}

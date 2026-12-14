@@ -6,6 +6,7 @@ import CoreGraphics
 import IOKit.ps
 import AVFoundation
 import ServiceManagement
+import Combine
 
 // The private interface is loaded at runtime; no private framework is linked.
 // API research: https://github.com/Ark0N/LogoLight/blob/main/docs/corebrightnessd.md
@@ -386,7 +387,35 @@ private final class MicMeter {
     @Published var quietHours = true { didSet { prefs.set(quietHours,forKey:"quietHours") } }
     @Published var autoCharging = true { didSet { prefs.set(autoCharging,forKey:"autoCharging") } }
     @Published var scriptControl = false { didSet { prefs.set(scriptControl,forKey:"scriptControl"); lastCommandID = simulation ? "" : (LocalControl.load("command.json",as:ControlCommand.self)?.id ?? "") } }
-    @Published var loginEnabled = false
+    @Published private(set) var loginEnabled = false
+    @Published private(set) var loginState: LoginRegistrationState = .notRegistered
+    @Published private(set) var loginError = ""
+    var loginInstalled: Bool {
+        loginInstallLocationAllowed(bundle: Bundle.main.bundleURL, home: FileManager.default.homeDirectoryForCurrentUser)
+    }
+    var loginNotice: String {
+        if simulation { return "" }
+        if !loginInstalled { return "Install LogoGlow in Applications and reopen it to manage login items." }
+        if loginState == .requiresApproval { return "Waiting for approval in Login Items." }
+        return loginError
+    }
+    func openLoginSettings() { SMAppService.openSystemSettingsLoginItems() }
+    func refreshLoginStatus() {
+        guard !simulation else { return }
+        let state: LoginRegistrationState
+        switch SMAppService.mainApp.status {
+        case .enabled: state = .enabled
+        case .requiresApproval: state = .requiresApproval
+        case .notRegistered: state = .notRegistered
+        case .notFound: state = .notFound
+        @unknown default: state = .unknown
+        }
+        if state != loginState {
+            loginState = state
+            loginError = ""
+        }
+        if loginEnabled != state.registered { loginEnabled = state.registered }
+    }
     @Published var appRules: [String:Double] = [:]
     @Published var appBundleID = ""
     @Published var appBrightness = 0.5
@@ -421,12 +450,39 @@ private final class MicMeter {
     private var previousMode: LightMode = .steady
     private var smartState = SmartRule.normal
     private var progressSignal: ExternalSignal?, meetingSignal: ExternalSignal?, notificationSignal: ExternalSignal?
-    func setLogin(_ enabled: Bool) {
-        guard !simulation else { featureStatus = "Login items unavailable in simulation"; return }
-        do { if enabled { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-        catch { featureStatus = "Login item: \(error.localizedDescription)" }
-        loginEnabled = SMAppService.mainApp.status == .enabled
-        if SMAppService.mainApp.status == .requiresApproval { featureStatus = "Approve LogoGlow in System Settings > General > Login Items." }
+    // The first eligible installed launch opts in once; never re-register after
+    // a user disables the login item or macOS removes it later.
+    private func applyDefaultLogin() {
+        guard !simulation else { return }
+        refreshLoginStatus()
+        let key = "loginDefaultHandledV115"
+        let action = defaultLoginAction(installed: loginInstalled, handled: prefs.bool(forKey: key), state: loginState)
+        guard action != .deferUntilInstalled else { return }
+        prefs.set(true, forKey: key)
+        if action == .register { setLogin(true, openApprovalSettings: false) }
+    }
+    func setLogin(_ enabled: Bool, openApprovalSettings: Bool = true) {
+        guard !simulation else { return }
+        guard loginInstalled else { loginError = "Move LogoGlow into Applications first."; return }
+        prefs.set(true, forKey: "loginDefaultHandledV115")
+        refreshLoginStatus()
+        loginError = ""
+        let service = SMAppService.mainApp
+        // A pending registration is already registered. Do not ask repeatedly.
+        if enabled && loginState == .requiresApproval { if openApprovalSettings { openLoginSettings() }; return }
+        if !loginState.needsChange(to: enabled) { return }
+        var failure: NSError?
+        do { if enabled { try service.register() } else { try service.unregister() } }
+        catch { failure = error as NSError }
+        refreshLoginStatus()
+        if enabled && loginState == .requiresApproval { if openApprovalSettings { openLoginSettings() }; return }
+        if loginEnabled != enabled || (!enabled && loginState == .unknown) {
+            if let failure {
+                loginError = "Login item: \(failure.localizedDescription) (\(failure.domain), \(failure.code))."
+            } else {
+                loginError = "macOS has not confirmed the login-item change. Check Login Items."
+            }
+        }
     }
     func startFocus() { focusLength = clamp(focusMinutes,1,120)*60; focusEnd = now+focusLength; focusRemaining = focusLength; focusFinished = 0; focusRunning = true }
     func stopFocus() { focusRunning = false; focusRemaining = 0; focusFinished = 0; focusEnd = 0 }
@@ -554,7 +610,7 @@ private final class MicMeter {
         morseTimeline = MorseMessage(morseMessage)!
         musicStyle=MusicStyle(rawValue:d.string(forKey:"musicStyle") ?? "") ?? .adaptive
         if let data=d.data(forKey:"presets"), let list=try? JSONDecoder().decode([LightingPreset].self,from:data) { presets=Array(list.map { p in var migrated=p; if p.mode == "Agents" { migrated.mode = "Steady" }; return migrated }.filter { $0.valid && LightMode(rawValue:$0.mode) != nil }.prefix(50)); savePresets() }
-        if !simulation { loginEnabled=SMAppService.mainApp.status == .enabled; if d.bool(forKey:"hotkeyEnabled") { setHotkey(true) } }
+        if !simulation { applyDefaultLogin(); if d.bool(forKey:"hotkeyEnabled") { setHotkey(true) } }
         if let value = d.object(forKey: "musicIntensity") as? Double { intensity = clamp(value,0.1,1) }
         if !simulation { h = LogoHardware() }
         available = simulation || (h?.supported ?? false)
@@ -941,7 +997,7 @@ private final class MicMeter {
         for token in lockTokens { DistributedNotificationCenter.default().removeObserver(token) }
     }
     func diagnostics() -> String {
-        "LogoGlow 1.1.3 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFollow screen brightness: \(followScreenBrightness)\nBuilt-in brightness: \(String(describing: screenBrightness))\nEffective logo ceiling: \(effectiveBrightness)\nScreen darkness requested: \(screenGate.dark)\nTemporary automatic off: \(automaticDark)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nMusic active: \(musicActive)\nMusic input peak: \(musicPeak)\nMusic status: \(musicStatus)\nStatus: \(status)"
+        "LogoGlow 1.1.5 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFollow screen brightness: \(followScreenBrightness)\nBuilt-in brightness: \(String(describing: screenBrightness))\nEffective logo ceiling: \(effectiveBrightness)\nScreen darkness requested: \(screenGate.dark)\nTemporary automatic off: \(automaticDark)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nLogin installed: \(loginInstalled)\nLogin status: \(loginState.rawValue)\nLogin error: \(loginError)\nMusic active: \(musicActive)\nMusic input peak: \(musicPeak)\nMusic status: \(musicStatus)\nStatus: \(status)"
     }
 }
 
@@ -1382,21 +1438,31 @@ private final class MicMeter {
             Divider().opacity(0.7)
             if !model.guideOpen {
                 toggleRow("Launch at Login", symbol: "arrow.clockwise", color: .gray,
-                    value: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }), disabled: model.simulation)
+                    value: Binding(get: { model.loginEnabled }, set: { model.setLogin($0) }), disabled: model.simulation || !model.loginInstalled)
+                if !model.loginNotice.isEmpty {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(model.loginNotice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if model.loginInstalled {
+                            Button("Open Login Items") { model.openLoginSettings() }.font(.caption)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12)
+                }
                 Divider().opacity(0.7)
             }
             HStack {
                 Button { NSApp.terminate(nil) } label: { Label("Quit LogoGlow", systemImage: "power").font(.system(size: 12, weight: .medium)) }.buttonStyle(.plain).keyboardShortcut("q", modifiers: .command)
                 Spacer()
-                Text("v1.1.3").font(.caption2).foregroundStyle(.secondary)
+                Text("v1.1.5").font(.caption2).foregroundStyle(.secondary)
             }.padding(.horizontal, 5)
-        }.padding(14).frame(width: 350, height: min(700, max(420, (NSScreen.main?.visibleFrame.height ?? 760) - 50))).onAppear { model.start() }
+        }.padding(14).frame(width: 350, height: min(700, max(420, (NSScreen.main?.visibleFrame.height ?? 760) - 50))).onAppear { model.start(); model.refreshLoginStatus() }
+            .onReceive(Timer.publish(every: 2, on: .main, in: .common).autoconnect()) { _ in model.refreshLoginStatus() }
 
     }
 }
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) { LogoModel.shared.start() }
+    func applicationDidBecomeActive(_ notification: Notification) { LogoModel.shared.refreshLoginStatus() }
     func applicationWillTerminate(_ notification: Notification) { LogoModel.shared.shutdown() }
 }
 @main @MainActor struct LogoGlowApp: App {

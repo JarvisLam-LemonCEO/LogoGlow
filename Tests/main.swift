@@ -149,3 +149,29 @@ screen.update(enabled:true,lidClosed:false,brightness:0.8); precondition(screen.
 screen.update(enabled:false,lidClosed:false,brightness:0.8); precondition(screen.level==nil && screen.effective(manual:manual)==manual)
 screen.update(enabled:true,lidClosed:false,brightness:.nan); precondition(screen.level==nil && !screen.dark)
 print("Screen follow up/down, manual restore, zero, missing data and lid bypass: PASS")
+
+
+let loginHome = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+for path in ["/Applications/LogoGlow.app", "/Users/example/Applications/LogoGlow.app"] {
+    precondition(loginInstallLocationAllowed(bundle: URL(fileURLWithPath:path),home:loginHome))
+}
+for path in ["/Volumes/LogoGlow/LogoGlow.app", "/Users/example/Downloads/LogoGlow.app", "/Users/example/build/LogoGlow.app", "/Applications-other/LogoGlow.app", "/Applications/LogoGlow"] {
+    precondition(!loginInstallLocationAllowed(bundle:URL(fileURLWithPath:path),home:loginHome))
+}
+precondition(LoginRegistrationState.enabled.registered && LoginRegistrationState.enabled.approved)
+precondition(LoginRegistrationState.requiresApproval.registered && !LoginRegistrationState.requiresApproval.approved)
+precondition(!LoginRegistrationState.requiresApproval.needsChange(to:true) && LoginRegistrationState.requiresApproval.needsChange(to:false))
+precondition(LoginRegistrationState.notRegistered.needsChange(to:true) && !LoginRegistrationState.notRegistered.needsChange(to:false))
+precondition(LoginRegistrationState.notFound.needsChange(to:true) && !LoginRegistrationState.notFound.registered)
+print("Login install location, registration state and approval policy: PASS")
+
+precondition(defaultLoginAction(installed:false, handled:false, state:.notRegistered) == .deferUntilInstalled)
+precondition(defaultLoginAction(installed:true, handled:false, state:.notRegistered) == .register)
+precondition(defaultLoginAction(installed:true, handled:false, state:.notFound) == .register)
+precondition(defaultLoginAction(installed:true, handled:false, state:.enabled) == .keepExisting)
+precondition(defaultLoginAction(installed:true, handled:false, state:.requiresApproval) == .keepExisting)
+precondition(defaultLoginAction(installed:true, handled:false, state:.unknown) == .deferUntilInstalled)
+for state in [LoginRegistrationState.notRegistered, .notFound, .requiresApproval, .enabled, .unknown] {
+    precondition(defaultLoginAction(installed:true, handled:true, state:state) == .keepExisting)
+}
+print("Default login one-time registration and opt-out policy: PASS")

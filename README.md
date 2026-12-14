@@ -3,12 +3,12 @@
 </p>
 
 <h1 align="center">LogoGlow</h1>
-<p align="center"><strong>Bring your MacBook Pro with PROLED's (MacBook Pro with touch screen) illuminated Apple logo to life.</strong></p>
+<p align="center"><strong>Bring your MacBook Pro's illuminated Apple logo to life.</strong></p>
 <p align="center">A native macOS menu bar lighting controller with customizable effects, audio-reactive lighting and smart automation.</p>
 <p align="center">
   <a href="#installation">Installation</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
 </p>
-<p align="center"><strong>v1.1.3</strong> · macOS 27+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+<p align="center"><strong>v1.1.5</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
 
 > **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v1.1.3 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
 
@@ -16,7 +16,7 @@
 
 ### Install the DMG
 
-1. Open the repository's **Releases** page and download `LogoGlow-1.1.3-arm64.dmg` if published.
+1. Open the repository's **Releases** page and download `LogoGlow-1.1.5-arm64.dmg` if published.
 2. Open the disk image and drag LogoGlow into **Applications**. Quit any previous version first.
 3. Launch LogoGlow and click the filled lightbulb icon in the menu bar.
 4. Enable the master switch and choose a lighting mode. Click **?** for the built-in Mode Guide.
@@ -83,6 +83,19 @@ Open the question mark to browse expandable instructions, mode-specific options 
 
 The sections below retain the complete build instructions, feature behavior, customization options, privacy details, safety limitations and developer commands.
 
+## What's new in 1.1.5
+
+- Launch at Login is enabled by default: the first launch from Applications attempts registration once, subject to macOS approval.
+- Existing registrations are left intact. Upgrades from earlier versions with no saved default-registration marker receive the same one-time default attempt, even if the old item was off. Turn it off to opt out; LogoGlow will not automatically register it again after that.
+- A mounted DMG or build-folder launch does not consume the one-time attempt. If registration fails, the main menu displays the error and the user can retry manually. The toggle reflects actual macOS registration, not a simulated enabled state.
+
+## What's new in 1.1.4
+
+- Launch at Login now checks the installed application location, refreshes macOS registration status while the panel is visible and on activation, and distinguishes approval pending from a failed registration.
+- Pending approvals and registration errors appear next to the login switch, with an Open Login Items button. A pending item is shown as switched on with an approval notice; it will not launch until macOS approves it.
+- Install the DMG copy into `/Applications` or `~/Applications`, eject the DMG, quit older copies, and open the installed app before managing the switch. If macOS refuses registration, use System Settings > General > Login Items & Extensions > Open at Login to add the installed application manually if permitted. No automatic fallback or security bypass is installed.
+- Ad-hoc signing remains unchanged; login registration for a downloaded copy is subject to macOS approval and must be tested on a Mac. The screenshots below still show v1.1.3.
+
 ## What's new in 1.1.3
 
 - The master LogoGlow power switch is visible only on the main controls page. Music, Pattern, Notifications and the Mode Guide retain their title and back navigation without the master switch. Lighting state and mode-specific controls are unchanged.
@@ -112,7 +125,7 @@ The sections below retain the complete build instructions, feature behavior, cus
 ## Build and install on your Mac
 
 1. Quit previous LogoGlow and any other logo utility. Select Automatic first if the old app is holding a fade. Avoid running two controllers together.
-2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.1.3` folder onto Terminal, then press Return.
+2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.1.5` folder onto Terminal, then press Return.
 3. Install Apple command-line tools if not already installed: `xcode-select --install`.
 4. Build and open:
 
@@ -124,7 +137,7 @@ For a drag-and-drop DMG instead:
 
 ```sh
 bash package.sh
-open dist/LogoGlow-1.1.3-$(uname -m).dmg
+open dist/LogoGlow-1.1.5-$(uname -m).dmg
 ```
 
 Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 14.2 as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
@@ -190,7 +203,7 @@ The controller preserves an already-applied brightness map through lid closure, 
 
 ## Audio privacy and permissions
 
-Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 27 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
+Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 14.2 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; explicit delay calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
 
 ## Music permission troubleshooting
 

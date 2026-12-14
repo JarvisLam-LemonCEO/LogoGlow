@@ -1,4 +1,4 @@
-# LogoGlow 1.1.3 RC — acceptance checklist
+# LogoGlow 1.1.5 RC — acceptance checklist
 
 Portable tests passed on Linux. Every item below is **not yet verified** on a Mac. Record macOS build, Mac model, date, pass/fail, and diagnostics. A failed test blocks a stable release.
 
@@ -46,3 +46,20 @@ Distribution gate: Developer ID signing and notarization for public release, or 
 
 ## Main-page master switch (1.1.3)
 - [ ] Master switch appears on main controls; open Music, Pattern, Notifications and Mode Guide and confirm it is absent. Back navigation restores the switch and reflects the current power state. Opening and closing pages does not change the lighting mode. Mode-specific controls remain accessible.
+
+
+## DMG login registration (1.1.4)
+
+- On a Mac, install a downloaded DMG into Applications, eject the image and quit all older copies. Open the installed app and enable Launch at Login.
+- Verify approval-pending notice, Open Login Items button, and automatic status refresh after approval or revocation in System Settings.
+- Log out and in to verify the menu bar icon appears without opening the application manually. Disable the switch, log out/in again, and verify it no longer launches.
+- Verify a build-folder or mounted-DMG copy cannot change registration and shows installation guidance. Verify failures appear near the toggle and in copied diagnostics. Test a fresh macOS user and an upgrade from an older copy.
+- These macOS checks are pending; portable tests cannot exercise ServiceManagement.
+
+## Default login registration (1.1.5)
+
+- [ ] Fresh macOS account: launch from the mounted DMG first, then install to Applications and launch. Confirm the installed copy attempts registration without touching the switch.
+- [ ] Approve if required, log out and in, and verify the menu bar icon appears.
+- [ ] Turn Launch at Login off, quit/reopen and log out/in. Verify it remains off and is not registered again automatically.
+- [ ] Verify an already registered item is not registered again; an older unregistered installation receives one default attempt on upgrade.
+- [ ] If macOS rejects the first attempt, verify the error is visible and manual retry is available, without repeated automatic attempts.
