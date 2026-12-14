@@ -1,6 +1,87 @@
-# LogoGlow 1.1.3 — Release candidate
+<p align="center">
+  <img src="docs/app-icon.png" width="120" alt="LogoGlow application icon">
+</p>
 
-Native SwiftUI menu-bar app for compatible MacBook Pro models with the illuminated Apple logo / PROLED XDR. Source release, not affiliated with Apple or Backglow. No subscriptions, network service, privileged helpers, or SIP changes. **Not yet a verified stable hardware release:** portable tests and Swift syntax checks passed on Linux; macOS SDK compilation, physical LED behavior, app permissions and DMG installation still need verification on a Mac. Version 1.1.0 adds optional full-range Follow Screen Brightness and retains the audio-only Core Audio taps and live input diagnostics introduced in 1.0.8; the compact Morse player and mode editors are retained. Agents and the old Settings page remain removed. Closed-lid behavior is retained from 1.0.4. Do not distribute as a tested stable release until the acceptance checklist passes.
+<h1 align="center">LogoGlow</h1>
+<p align="center"><strong>Bring your MacBook Pro's illuminated Apple logo to life.</strong></p>
+<p align="center">A native macOS menu bar lighting controller with customizable effects, audio-reactive lighting and smart automation.</p>
+<p align="center">
+  <a href="#installation">Installation</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
+</p>
+<p align="center"><strong>v1.1.3</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+
+> **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v1.1.3 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
+
+## Installation
+
+### Install the DMG
+
+1. Open the repository's **Releases** page and download `LogoGlow-1.1.3-arm64.dmg` if published.
+2. Open the disk image and drag LogoGlow into **Applications**. Quit any previous version first.
+3. Launch LogoGlow and click the filled lightbulb icon in the menu bar.
+4. Enable the master switch and choose a lighting mode. Click **?** for the built-in Mode Guide.
+
+The local build is ad-hoc signed, not Apple-notarized. Do not disable Gatekeeper or SIP. Only install software from a source you trust. If no DMG is attached to the release, use the [source build instructions](#build-and-install-on-your-mac).
+
+## App functions
+
+LogoGlow uses one master switch, an independent brightness slider and clean, mutually exclusive effect toggles. Turning an effect off returns to Steady. Click the sliders icon beside Music, Pattern or Notifications for mode-specific customization. The master switch is shown only on the main page.
+
+| Group | Function | What it does |
+| --- | --- | --- |
+| Essentials | **Steady / Off** | Choose constant brightness or switch the logo off persistently. |
+| Essentials | **Follow Screen Brightness** | Link the logo brightness to the built-in display, including the F1/F2 brightness keys; turn it off to restore manual control. |
+| Essentials | **Battery** | Dims the logo as battery charge falls. |
+| Essentials | **Charging** | Breathes while charging, stays steady on AC when not charging and dims when unplugged. |
+| Lid lighting | **Lit with Lid Closed** | Keeps the logo steady while the closed Mac remains awake, on AC or battery, subject to safety limits. Experimental. |
+| Lid lighting | **Sleep Light** | Gentle breathing with the lid closed while the Mac remains awake. Experimental; not true sleep lighting. |
+| Effects | **Breathe** | Smooth five-second fade cycle by default. |
+| Effects | **Heartbeat** | Soft double-pulse animation. |
+| Effects | **Music** | Reacts to system audio, beats, buildup and drops; five response styles and adjustable intensity. |
+| Effects | **Mic** | Reacts to ambient sound with microphone permission. |
+| Effects | **Pattern** | Seven editable waveforms, adjustable timing and brightness, named presets and JSON import/export. |
+| Morse Code | **Morse Code player** | Enter a message, press Play/Stop and optionally repeat. Adjust timing in the Mode Guide. |
+| Activity | **Performance** | Reflects CPU utilization. |
+| Activity | **Focus** | Dims during a focus timer and pulses on completion. |
+| Activity | **Progress** | Reflects progress reported by a trusted local script or Shortcut. |
+| Activity | **Meeting** | Glows when a local integration reports an active meeting. |
+| Activity | **Notifications** | Custom light styles, duration and brightness for local notification signals; includes a Test light button. |
+| Advanced | **Smart** | Applies prioritized battery, charging, quiet-hour and app-specific rules. |
+| Advanced | **Automatic** | Restores native macOS logo lighting behavior. |
+
+**Additional controls:** Launch at Login, optional Option–Command–L shortcut, Light/Dark appearance, built-in Mode Guide and hardware diagnostics. Audio analysis is local; the app does not record or transmit audio. Progress, Meeting and Notifications require explicit local signals rather than automatic monitoring of other apps or Notification Center.
+
+## Screenshots
+
+All nine screenshots below are from LogoGlow v1.1.3 in macOS Dark appearance. Click any image to open the full-size screenshot.
+
+### Main controls
+
+Adjust brightness, choose effects, play Morse Code and manage activity modes.
+
+| Brightness & lid lighting | Effects & Morse Code | Activity & advanced |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/main-controls.webp"><img src="docs/screenshots/main-controls.webp" width="230" alt="LogoGlow - Brightness & lid lighting"></a> | <a href="docs/screenshots/effects-morse.webp"><img src="docs/screenshots/effects-morse.webp" width="230" alt="LogoGlow - Effects & Morse Code"></a> | <a href="docs/screenshots/activity-advanced.webp"><img src="docs/screenshots/activity-advanced.webp" width="230" alt="LogoGlow - Activity & advanced"></a> |
+
+### Customization
+
+Use the sliders icons to open dedicated mode editors. Music has five response styles; Pattern and Notifications offer waveform and timing controls.
+
+| Music | Pattern Studio | Notifications |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/music.webp"><img src="docs/screenshots/music.webp" width="230" alt="LogoGlow - Music"></a> | <a href="docs/screenshots/pattern.webp"><img src="docs/screenshots/pattern.webp" width="230" alt="LogoGlow - Pattern Studio"></a> | <a href="docs/screenshots/notifications.webp"><img src="docs/screenshots/notifications.webp" width="230" alt="LogoGlow - Notifications"></a> |
+
+### Built-in Mode Guide
+
+Open the question mark to browse expandable instructions, mode-specific options and diagnostics.
+
+| Essentials & lid lighting | Effects & activity | Advanced & diagnostics |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/guide-essentials.webp"><img src="docs/screenshots/guide-essentials.webp" width="230" alt="LogoGlow - Essentials & lid lighting"></a> | <a href="docs/screenshots/guide-effects-activity.webp"><img src="docs/screenshots/guide-effects-activity.webp" width="230" alt="LogoGlow - Effects & activity"></a> | <a href="docs/screenshots/guide-advanced.webp"><img src="docs/screenshots/guide-advanced.webp" width="230" alt="LogoGlow - Advanced & diagnostics"></a> |
+
+## Detailed documentation
+
+The sections below retain the complete build instructions, feature behavior, customization options, privacy details, safety limitations and developer commands.
 
 ## What's new in 1.1.3
 
@@ -46,7 +127,7 @@ bash package.sh
 open dist/LogoGlow-1.1.3-$(uname -m).dmg
 ```
 
-Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The UI targets macOS 14+, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
+Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 14.2 as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
 
 ## Refined toggle-based menu (1.1.0)
 
