@@ -8,6 +8,6 @@ cp -R build/LogoGlow.app "$stage/"
 ln -s /Applications "$stage/Applications"
 cp README.md "$stage/Read Me.md"
 mkdir -p dist
-hdiutil create -volname LogoGlow -srcfolder "$stage" -format UDZO -ov "dist/LogoGlow-1.1.2-$(uname -m).dmg"
-hdiutil verify "dist/LogoGlow-1.1.2-$(uname -m).dmg"
+hdiutil create -volname LogoGlow -srcfolder "$stage" -format UDZO -ov "dist/LogoGlow-1.1.3-$(uname -m).dmg"
+hdiutil verify "dist/LogoGlow-1.1.3-$(uname -m).dmg"
 echo "Disk image created in dist/ (local ad-hoc signing; not notarized)."

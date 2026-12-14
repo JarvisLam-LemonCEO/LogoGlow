@@ -941,7 +941,7 @@ private final class MicMeter {
         for token in lockTokens { DistributedNotificationCenter.default().removeObserver(token) }
     }
     func diagnostics() -> String {
-        "LogoGlow 1.1.2 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFollow screen brightness: \(followScreenBrightness)\nBuilt-in brightness: \(String(describing: screenBrightness))\nEffective logo ceiling: \(effectiveBrightness)\nScreen darkness requested: \(screenGate.dark)\nTemporary automatic off: \(automaticDark)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nMusic active: \(musicActive)\nMusic input peak: \(musicPeak)\nMusic status: \(musicStatus)\nStatus: \(status)"
+        "LogoGlow 1.1.3 RC\nMode: \(mode.rawValue)\nHardware: \(available)\nMapping applied: \(independent)\nMapping stored: \(h?.mappingInstalled ?? simulation)\nFollow screen brightness: \(followScreenBrightness)\nBuilt-in brightness: \(String(describing: screenBrightness))\nEffective logo ceiling: \(effectiveBrightness)\nScreen darkness requested: \(screenGate.dark)\nTemporary automatic off: \(automaticDark)\nFactor: \(factor)\nPWM state: \(String(describing: h?.get("LEPWMState")))\nLid closed: \(closed)\nExternal awake display: \(LogoHardware.externalDisplay)\nLit with lid closed: \(litWithLidClosed)\nSleep light: \(sleepLight)\nClosed-lid active: \(closedActive)\nLid power policy: AC or battery\nAutomatic arm attempted: \(lidArmGate.attempted)\nPower source known: \(power.sourceKnown)\nTemporary session: \(lidSession) / ready: \(lidReady)\nLid status: \(lidStatus)\nMusic active: \(musicActive)\nMusic input peak: \(musicPeak)\nMusic status: \(musicStatus)\nStatus: \(status)"
     }
 }
 
@@ -1299,9 +1299,11 @@ private final class MicMeter {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.guideOpen ? (editor?.rawValue ?? "Mode Guide") : "LogoGlow").font(.system(size: 16, weight: .semibold))
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Toggle("Logo power", isOn: Binding(get: { model.mode != .off && model.available }, set: { enabled in
-                    if enabled != (model.mode != .off) { model.toggleLight() }
-                })).labelsHidden().toggleStyle(.switch).frame(width: 44, alignment: .trailing).disabled(!model.available)
+                if !model.guideOpen {
+                    Toggle("Logo power", isOn: Binding(get: { model.mode != .off && model.available }, set: { enabled in
+                        if enabled != (model.mode != .off) { model.toggleLight() }
+                    })).labelsHidden().toggleStyle(.switch).frame(width: 44, alignment: .trailing).disabled(!model.available)
+                }
                 Button { if model.guideOpen { closeGuide() } else { editor=nil; expandedGuide.insert(model.mode.rawValue); model.guideOpen=true } } label: {
                     Image(systemName: model.guideOpen ? "chevron.left" : "questionmark.circle")
                         .font(.system(size: 15, weight: .medium)).frame(width: 28, height: 28)
@@ -1386,7 +1388,7 @@ private final class MicMeter {
             HStack {
                 Button { NSApp.terminate(nil) } label: { Label("Quit LogoGlow", systemImage: "power").font(.system(size: 12, weight: .medium)) }.buttonStyle(.plain).keyboardShortcut("q", modifiers: .command)
                 Spacer()
-                Text("v1.1.2").font(.caption2).foregroundStyle(.secondary)
+                Text("v1.1.3").font(.caption2).foregroundStyle(.secondary)
             }.padding(.horizontal, 5)
         }.padding(14).frame(width: 350, height: min(700, max(420, (NSScreen.main?.visibleFrame.height ?? 760) - 50))).onAppear { model.start() }
 

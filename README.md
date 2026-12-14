@@ -1,6 +1,10 @@
-# LogoGlow 1.1.2 — Release candidate
+# LogoGlow 1.1.3 — Release candidate
 
 Native SwiftUI menu-bar app for compatible MacBook Pro models with the illuminated Apple logo / PROLED XDR. Source release, not affiliated with Apple or Backglow. No subscriptions, network service, privileged helpers, or SIP changes. **Not yet a verified stable hardware release:** portable tests and Swift syntax checks passed on Linux; macOS SDK compilation, physical LED behavior, app permissions and DMG installation still need verification on a Mac. Version 1.1.0 adds optional full-range Follow Screen Brightness and retains the audio-only Core Audio taps and live input diagnostics introduced in 1.0.8; the compact Morse player and mode editors are retained. Agents and the old Settings page remain removed. Closed-lid behavior is retained from 1.0.4. Do not distribute as a tested stable release until the acceptance checklist passes.
+
+## What's new in 1.1.3
+
+- The master LogoGlow power switch is visible only on the main controls page. Music, Pattern, Notifications and the Mode Guide retain their title and back navigation without the master switch. Lighting state and mode-specific controls are unchanged.
 
 ## What's new in 1.1.2
 
@@ -27,7 +31,7 @@ Native SwiftUI menu-bar app for compatible MacBook Pro models with the illuminat
 ## Build and install on your Mac
 
 1. Quit previous LogoGlow and any other logo utility. Select Automatic first if the old app is holding a fade. Avoid running two controllers together.
-2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.1.2` folder onto Terminal, then press Return.
+2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v1.1.3` folder onto Terminal, then press Return.
 3. Install Apple command-line tools if not already installed: `xcode-select --install`.
 4. Build and open:
 
@@ -39,7 +43,7 @@ For a drag-and-drop DMG instead:
 
 ```sh
 bash package.sh
-open dist/LogoGlow-1.1.2-$(uname -m).dmg
+open dist/LogoGlow-1.1.3-$(uname -m).dmg
 ```
 
 Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The UI targets macOS 14+, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
