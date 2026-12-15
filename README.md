@@ -5,10 +5,11 @@
 <h1 align="center">LogoGlow</h1>
 <p align="center"><strong>Bring your MacBook Pro's illuminated Apple logo to life.</strong></p>
 <p align="center">A native macOS menu bar lighting controller with customizable effects, audio-reactive lighting and manual lighting control.</p>
+<p align="center"><strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center">
   <a href="https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest">Download</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#personalize-your-menu">Personalization</a> · <a href="#checking-for-updates">Updates</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
 </p>
-<p align="center"><strong>v2.2.7</strong> · macOS 27+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+<p align="center"><strong>v2.2.7</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
 
 > **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v2.2.7 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
 
@@ -331,7 +332,7 @@ The script signs the helper, app and DMG, submits the DMG, staples and validates
 - Optional **Follow Screen Brightness** switch below the main brightness slider, replacing the old minimum-only switch. Off by default (old preference is not migrated). With it on, the built-in screen brightness is sampled every 0.25 seconds; brightness keys, Control Center and automatic display adjustment change the logo target in Steady and the ceiling for other effects. The slider shows the linked level and is disabled while linked; turning the switch off restores the saved independent slider. At 0.5% or below the logo temporarily switches off; at 2% or above it resumes. Missing samples retain the last valid reading, or the manual level before the first reading. Manual Off retains priority. Closed-lid lighting uses manual brightness and its existing safeguards. The screen level is read, not changed. Quitting releases temporary Off; manual Off remains persistent. Hardware restrictions and fade latency can limit actual output.
 
 
-- Retained from 1.0.8: audio-only Core Audio taps replace the old screen-recording permission path. A live input meter and status distinguish device startup from usable audio. Requires macOS 27+ and a current macOS SDK.
+- Retained from 1.0.8: audio-only Core Audio taps replace the old screen-recording permission path. A live input meter and status distinguish device startup from usable audio. Requires macOS 14.2+ and a current macOS SDK.
 
 - Use the sliders icon beside Pattern, Notifications or Music to open that mode directly. The question mark still opens the full Mode Guide. The main menu retains single-line toggles.
 - Pattern: seven editable waveforms, cycle, minimum and peak brightness, saved pattern presets and a Play pattern button.
@@ -357,7 +358,7 @@ bash package.sh
 open dist/LogoGlow-2.2.7-$(uname -m).dmg
 ```
 
-Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 27+ as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
+Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 14.2 as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
 
 ## Refined toggle-based menu (current behavior)
 
@@ -417,7 +418,7 @@ The controller preserves an already-applied brightness map through lid closure, 
 
 ## Audio privacy and permissions
 
-Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 27+ or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; a configurable positive delay is available; automatic latency calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
+Mic mode uses AVAudioEngine and requires microphone permission. Music uses Core Audio process taps (macOS 14.2 or later) and needs System Audio Recording permission only; no screen capture is used. Audio stays in memory; no recordings or transmissions. Switching modes, locking the screen or entering normal sleep stops capture. Music response styles are heuristic: Bass follows low-frequency energy, Rhythm estimates recurring onsets, Ambient follows overall energy, Drop accents large onsets after buildup, Adaptive combines features. Protected media or inaccessible audio routes may not be captured. Synchronization is subject to hardware fades; a configurable positive delay is available; automatic latency calibration is not implemented. If denied, grant access in System Settings > Privacy & Security and reopen as needed.
 
 ## Music permission troubleshooting
 
