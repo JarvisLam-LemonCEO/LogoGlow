@@ -1,0 +1,42 @@
+name: LogoGlowNative
+options:
+  deploymentTarget:
+    macOS: '14.2'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    MACOSX_DEPLOYMENT_TARGET: '14.2'
+    CODE_SIGNING_ALLOWED: NO
+    SWIFT_OBJC_BRIDGING_HEADER: $(SRCROOT)/Sources/Bridge.h
+    SWIFT_ACTIVE_COMPILATION_CONDITIONS: LOGOGLOW_APPINTENTS
+    PRODUCT_BUNDLE_IDENTIFIER: local.logoglow.app
+    GENERATE_INFOPLIST_FILE: NO
+    INFOPLIST_FILE: Info.plist
+    ENABLE_APP_INTENTS_METADATA_GENERATION: YES
+    CLANG_ENABLE_OBJC_ARC: YES
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: YES
+targets:
+  LogoGlow:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    dependencies:
+      - sdk: Carbon.framework
+      - sdk: IOKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreAudio.framework
+      - sdk: AudioToolbox.framework
+      - sdk: CoreMedia.framework
+      - sdk: ServiceManagement.framework
+      - sdk: AppIntents.framework
+    settings:
+      base:
+        PRODUCT_NAME: LogoGlow
+        SKIP_INSTALL: NO
+schemes:
+  LogoGlow:
+    build:
+      targets:
+        LogoGlow: all

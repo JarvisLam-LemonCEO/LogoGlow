@@ -15,12 +15,12 @@ void LGRemoveHotKey(void) {
     if (LGHandler) { RemoveEventHandler(LGHandler); LGHandler = NULL; }
     LGCallback = NULL;
 }
-bool LGInstallHotKey(void (*callback)(void)) {
+bool LGInstallHotKey(unsigned int keyCode, void (*callback)(void)) {
     LGRemoveHotKey();
     EventTypeSpec event = { kEventClassKeyboard, kEventHotKeyPressed };
     if (InstallEventHandler(GetApplicationEventTarget(), LGKeyHandler, 1, &event, NULL, &LGHandler) != noErr) return false;
     EventHotKeyID key = {0x4C474C57, 1};
-    if (RegisterEventHotKey(kVK_ANSI_L, cmdKey | optionKey, key, GetApplicationEventTarget(), 0, &LGKey) != noErr) { LGRemoveHotKey(); return false; }
+    if (RegisterEventHotKey(keyCode, cmdKey | optionKey, key, GetApplicationEventTarget(), 0, &LGKey) != noErr) { LGRemoveHotKey(); return false; }
     LGCallback = callback;
     return true;
 }

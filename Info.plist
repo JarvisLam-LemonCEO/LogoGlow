@@ -15,9 +15,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.1.5</string>
+	<string>2.2.7</string>
 	<key>CFBundleVersion</key>
-	<string>115</string>
+	<string>227</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.2</string>
 	<key>LSUIElement</key>
@@ -28,5 +28,24 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>LogoGlow uses room sound levels to animate the Apple logo in Mic mode. No audio is recorded, stored, or transmitted.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>local.logoglow.control</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>logoglow</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hant</string>
+		<string>zh-Hans</string>
+	</array>
+	<key>LogoGlowUpdateRepository</key>
+	<string>JarvisLam-LemonCEO/LogoGlow</string>
 </dict>
 </plist>

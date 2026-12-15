@@ -3,8 +3,17 @@ import Foundation
 func clamp(_ x: Double, _ low: Double = 0, _ high: Double = 1) -> Double {
     x.isFinite ? min(high, max(low, x)) : low
 }
+// Keep the original adjustment increments without asking SwiftUI to draw slider ticks.
+func quantizedSliderValue(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
+    let bounded = clamp(value, range.lowerBound, range.upperBound)
+    guard step.isFinite, step > 0 else { return bounded }
+    if bounded == range.lowerBound || bounded == range.upperBound { return bounded }
+    let count = ((bounded - range.lowerBound) / step).rounded()
+    let snapped = range.lowerBound + count * step
+    return clamp(snapped, range.lowerBound, range.upperBound)
+}
 enum PatternKind: String, Codable, CaseIterable, Identifiable {
-    case breathe = "Breathe", heartbeat = "Heartbeat", wave = "Wave", doublePulse = "Double pulse", singlePulse = "Single pulse", ramp = "Slow rise", beacon = "Beacon", steady = "Steady"
+    case breathe = "Breathe", heartbeat = "Heartbeat", wave = "Wave", doublePulse = "Double pulse", singlePulse = "Single pulse", ramp = "Slow rise", beacon = "Beacon", steady = "Steady", lighthouse = "Lighthouse", echo = "Echo", candlelight = "Candlelight", ripple = "Ripple", slowFade = "Slow Fade", twinWave = "Twin Wave"
     var id: String { rawValue }
     func sample(_ phase: Double) -> Double {
         let p = phase.isFinite ? phase - floor(phase) : 0
@@ -19,6 +28,12 @@ enum PatternKind: String, Codable, CaseIterable, Identifiable {
             return u*u*(3-2*u)
         case .beacon: return min(1, 2.2*pow(max(0,sin(Double.pi*p)), 2))
         case .steady: return 1
+        case .lighthouse: return pow(max(0,sin(Double.pi*p)),4)
+        case .echo: return exp(-3*p)*pow(sin(4*Double.pi*p),2)
+        case .candlelight: return clamp(0.60+0.17*sin(10*Double.pi*p)+0.10*cos(18*Double.pi*p))
+        case .ripple: return (0.3+0.7*p)*pow(sin(3*Double.pi*p),2)
+        case .slowFade: return 1-p
+        case .twinWave: return pow(sin(2*Double.pi*p),2)*(p<0.5 ? 1 : 0.55)
         }
     }
 }
@@ -36,15 +51,16 @@ struct LightingPreset: Codable, Identifiable {
     var morseMessage: String? = nil
     var morseUnit: Double? = nil
     var morseRepeat: Bool? = nil
-    var valid: Bool { (patternPeak.map { (0.05...1).contains($0) } ?? true) && (morseMessage.map { MorseMessage($0) != nil } ?? true) && (morseUnit.map { (0.60...1.50).contains($0) } ?? true) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
+    var musicTuning: MusicTuning? = nil
+    var musicStyle: String? = nil
+    var followScreen: Bool? = nil
+    var valid: Bool { (musicTuning?.valid ?? true) && (musicStyle.map { MusicStyle(rawValue:$0) != nil } ?? true) && (patternPeak.map { (0.05...1).contains($0) } ?? true) && (morseMessage.map { MorseMessage($0) != nil } ?? true) && (morseUnit.map { (0.60...1.50).contains($0) } ?? true) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
 }
-enum SmartRule: String { case critical = "Critical battery", quiet = "Quiet hours", low = "Low battery", charging = "Charging", normal = "Steady" }
-func smartRule(battery: Double?, plugged: Bool, hour: Int, quiet: Bool, charging: Bool) -> SmartRule {
-    if !plugged, let battery, battery <= 0.05 { return .critical }
-    if quiet && (hour >= 23 || hour < 7) { return .quiet }
-    if !plugged, let battery, battery < 0.20 { return .low }
-    if charging && plugged { return .charging }
-    return .normal
+func migrateLightingMode(_ raw: String) -> String {
+    ["Agents", "Smart", "Automatic", "Native recovery"].contains(raw) ? "Steady" : raw
+}
+func isSelectableLightingMode(_ raw: String) -> Bool {
+    ["Steady","Off","Breathe","Battery","Mic","Music","Morse Code","Charging","Performance","Heartbeat","Pattern","Focus","Progress","Meeting","Notifications","Countdown"].contains(raw)
 }
 struct ExternalSignal: Codable {
     let kind: String
@@ -147,4 +163,9 @@ func defaultLoginAction(installed: Bool, handled: Bool, state: LoginRegistration
     case .enabled, .requiresApproval: return .keepExisting
     case .unknown: return .deferUntilInstalled
     }
+}
+
+// Only modes with actual editable parameters get a customization button.
+func hasLightingEditor(_ mode: String) -> Bool {
+    ["Breathe", "Music", "Pattern", "Focus", "Notifications", "Countdown", "Morse Code"].contains(mode)
 }

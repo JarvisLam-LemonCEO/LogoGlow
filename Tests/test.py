@@ -28,5 +28,37 @@ class Helpers(unittest.TestCase):
             self.assertFalse(event.exists()); self.assertTrue(list(path.parent.glob(path.name+'.logoglow-backup-*')))
     def test_morse_cli(self):
         self.run_script('logoglowctl.py','mode','Morse Code')
-        self.run_script('logoglowctl.py','mode','Agents',ok=False)
+        for mode in ['Agents','Smart','Automatic','Native recovery']:
+            self.run_script('logoglowctl.py','mode',mode,ok=False)
+class Localization(unittest.TestCase):
+    def test_language_keys(self):
+        import re
+        catalogs=[]
+        for language in ('zh-Hant','zh-Hans'):
+            path=ROOT/'Resources'/f'{language}.lproj'/'Localizable.strings'
+            entries=re.findall(r'^("(?:\\.|[^"\\])*")\s*=\s*("(?:\\.|[^"\\])*");$',path.read_text(),re.M)
+            catalog={json.loads(key):json.loads(value) for key,value in entries}
+            self.assertEqual(len(entries),len(catalog))
+            self.assertTrue(all(catalog.values()))
+            self.assertGreaterEqual(len(catalog),350)
+            catalogs.append(catalog)
+            self.assertTrue((path.parent/'InfoPlist.strings').is_file())
+        self.assertEqual(set(catalogs[0]),set(catalogs[1]))
+        source=(ROOT/'Sources'/'LogoGlow.swift').read_text()
+        direct=set(re.findall(r'(?:model\.tr\(|guideText\(|guideDisclosure\(|sectionTitle\(|foldHeader\(|levelSlider\(|toggleRow\(|tr\()"([^"\\]+)"',source))
+        self.assertFalse(direct-set(catalogs[0]),direct-set(catalogs[0]))
+
+class SliderAppearance(unittest.TestCase):
+    def test_native_sliders_are_tick_free(self):
+        import re
+        for path in (ROOT/'Sources').glob('*.swift'):
+            source=path.read_text()
+            for match in re.finditer(r'\bSlider\s*\(',source):
+                start=match.end(); depth=1; end=start
+                while depth and end<len(source):
+                    depth += (source[end]=='(') - (source[end]==')')
+                    end+=1
+                self.assertEqual(depth,0,path.name)
+                self.assertNotRegex(source[start:end-1],r'\bstep\s*:',path.name)
+
 if __name__=='__main__': unittest.main()

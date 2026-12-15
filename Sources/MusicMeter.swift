@@ -19,6 +19,10 @@ final class MusicMeter {
         lock.lock(); defer { lock.unlock() }
         return ProcessInfo.processInfo.systemUptime-stamp < 0.5 ? features.level(style) : 0
     }
+    func snapshot() -> MusicFeatures {
+        lock.lock(); defer { lock.unlock() }
+        return ProcessInfo.processInfo.systemUptime-stamp < 0.5 ? features : MusicFeatures()
+    }
     func health() -> MusicSignalHealth {
         lock.lock(); defer { lock.unlock() }
         let now = ProcessInfo.processInfo.systemUptime

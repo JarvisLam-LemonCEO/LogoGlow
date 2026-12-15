@@ -1,4 +1,22 @@
-# LogoGlow 1.1.5 RC — acceptance checklist
+# v2.2.7 acceptance checks (macOS required)
+
+- [ ] Main brightness slider: verify no dotted tick marks in light and dark appearance, drag smoothly, and verify follow-screen and disabled states.
+- [ ] Build the ordinary DMG on Apple Silicon and install in Applications; check left-click popover, right-click menu, all icon choices and menu scrolling.
+- [ ] Verify all 13 pattern waveforms on the LED and notification/Welcome/Lock/Countdown selectors.
+- [ ] Verify night cap overnight and restoration, lock/unlock and lid-open welcome, countdown completion and pause/resume including sleep and explicit Off.
+- [ ] Verify Music Core Audio grant, band meters, estimated BPM, band gains, delay and silence handling (minimum PWM is not fully off).
+- [ ] Verify three languages, profile application, preference import/reset, first-launch tutorial, hotkey collisions and permissions remain separate.
+- [ ] Verify existing closed-lid watchdog, login-item status, Follow Screen Brightness and prior modes.
+- [ ] Optional native App Intents build: confirm metadata and both native Shortcuts actions after installation.
+- [ ] Verify no network update requests at launch, while idle, or after importing old automatic-update preferences. Press Check now; confirm stable-only filtering, installed version without repository owner, in-app notice, Updates row and gear indicators, and exact release link. No update installation occurs.
+- [ ] Measure energy usage on hardware; no measured optimization claim yet.
+
+- [ ] Open the sliders button beside configurable modes, including all three Lighting options; verify no sliders icon for nonconfigurable modes; check page titles, editable settings, return navigation and no master toggle on subpages. Verify the Mode Guide has explanations only and app-wide settings are accessible via the gear.
+- [ ] Countdown: select 00:00:01, 00:01:30 and 01:02:03; verify correct remaining time, zero draft disabled, settings locked while running, Stop, completion effect, and persistence after relaunch. Test maximum duration without waiting for completion. Navigate back and reopen while running.
+
+Earlier acceptance checks follow.
+
+# LogoGlow 2.0.0 RC — acceptance checklist
 
 Portable tests passed on Linux. Every item below is **not yet verified** on a Mac. Record macOS build, Mac model, date, pass/fail, and diagnostics. A failed test blocks a stable release.
 
@@ -8,16 +26,16 @@ Portable tests passed on Linux. Every item below is **not yet verified** on a Ma
 | Unsupported hardware | No CoreBrightness writes when detection fails; app reports unsupported. |
 | Independent Steady | Select 15%, 50%, 90%; visible difference. At 50%, change display brightness high/low under fixed ambient light; logo stays approximately constant. Verify mapping feedback, and screen level itself is unchanged by app. |
 | Manual Off | Select Off; quit; reopen and reboot; logo remains off if macOS supports persistence. Select Steady to restore. |
-| Automatic and recovery | Select Automatic and compare original mapping; switch several times, quit cleanly; normal screen/keyboard/True Tone behavior restored. Recover after force quit/restart. |
+| Automatic and recovery | Trigger native recovery on unsupported hardware and compare original mapping; switch several times, quit cleanly; normal screen/keyboard/True Tone behavior restored. Recover after force quit/restart. |
 | Breathe and patterns | Five-second cycle, nonzero trough; all seven patterns reasonably match preview and respect brightness ceiling; verify minimum, peak and duration, play, presets and persisted controls. |
 | CPU / power / focus | CPU follows real load; unplug/charge states accurate; focus timer completes and stops blinking; no sustained high CPU/energy consumption. |
 | Music / Mic | First request, deny, grant, restart if required, reselect Music, toggle off/on repeatedly, verify no automatic repeated requests or forced Steady on permission failure; Retry after granting; check status and orange icon; audio route tested in several apps; audio-only permission, input meter responds, no screen capture; audio privacy indicators stop after mode change or lock; record synchronization limits. |
-| Morse Code | Confirm a separate compact Morse Code section below Effects, with no mode toggle or editor icon; type HELLO then SOS directly in the main menu and press Play; confirm Play becomes Stop and Repeat is highlighted when selected; verify live notation, Stop and invalid input does not replay stale text; confirm visible dot/dash ratio and letter/word gaps, near-dark trough, adjustable speed, repeat, one-shot return to Steady, replay, valid/invalid input, saved message and preset migration. Test at several brightness levels, lock/wake and lid override. |
-| Agent removal | No Agents toggle, Smart agent priority, or runtime polling. Old agent preference migrates to Steady. Optional cleanup removes only old hooks and retains unrelated config; no automatic agent config writes. |
+| Morse Code | Confirm a separate compact Morse Code section below Effects, with no mode toggle and with a dedicated settings button; type HELLO then SOS directly in the main menu and press Play; confirm Play becomes Stop and Repeat is highlighted when selected; verify live notation, Stop and invalid input does not replay stale text; confirm visible dot/dash ratio and letter/word gaps, near-dark trough, adjustable speed, repeat, one-shot return to Steady, replay, valid/invalid input, saved message and preset migration. Test at several brightness levels, lock/wake and lid override. |
+| Agent removal | No Agents toggle or runtime polling. Old agent preference migrates to Steady. Optional cleanup removes only old hooks and retains unrelated config; no automatic agent config writes. |
 | Presets / CLI | Apply/import/export and invalid JSON rejection; verify local control off ignores commands; expiry, meeting stop, progress and notification pulse limits. Test all eight notification styles, saved cycle/floor/peak/duration, local preview and Stop test without script permission, external signal expiration. |
-| Smart | Test quiet/critical/low/charging/app priorities, manual override, temporary Off recovery after quit, lock and wake. |
+| Removed modes | No Smart or Automatic menu, guide or CLI selections. Upgrade old preferences and saved presets to Steady; preserve explicit Off, recover legacy temporary darkness; native recovery on rejected hardware mapping. |
 | Login / shortcut | Login launch after approval; no launch when disabled; global hotkey toggles; conflict reported. |
-| Toggle menu | No percentage overlay in the logo preview; master Off persists; turning on an effect turns off the previous effect; turning it off restores Steady; no inline descriptions; Mode Guide replaces Settings and explains every mode; no accidental capture after relaunch. Check light/dark layouts and scrolling. |
+| Toggle menu | No percentage overlay in the logo preview; master Off persists; turning on an effect turns off the previous effect; turning it off restores Steady; no inline descriptions; Mode Guide explains every mode; App Settings and dedicated mode editors hold controls; no accidental capture after relaunch. Check light/dark layouts and scrolling. |
 | Lit with Lid Closed / Sleep Light | Verify no Allow on Battery or Start session controls. On a desk, test existing consent and first-upgrade opt-in if migrating from pre-1.0.4, automatic preparation with lid open on AC and battery, wait for Ready, manually lock, close lid, confirm steady/breathe and dark keyboard. Reopen and confirm prior mode and automatic preparation for next closure. Test Off, both switches off, actual sleep, unplug/replug without loss of eligibility, battery-only start, normal external display operation on both sources where macOS allows, low/unknown battery, thermal cutoff, 30-minute expiry (no silent renewal), display hotplug, and no persistent override. |
 | Watchdog / crash recovery | On a desk with AC, force-quit only LogoGlow and verify guard exits and normal lid sleep returns within seconds. In a separate test terminate only the guard and verify app fallback cleanup. Confirm no helper starts when lid switches are off, on pre-1.0.4 upgrade before fresh consent, or in simulation; no overlapping sessions; no endless retry after failure. Confirm persisted opt-in prepares on subsequent launches when eligible. Never test with a Mac in a bag. |
 | Layout | Check light/dark appearance, fixed switch alignment, no preview percentage, small display height, collapsed sections, guide disclosure controls, keyboard navigation and guide scrolling. |
@@ -30,7 +48,7 @@ Distribution gate: Developer ID signing and notarization for public release, or 
 - [ ] Enable Follow Screen Brightness: step through low, medium and high brightness using the keyboard and Control Center; logo brightens/dims and slider shows the linked value.
 - [ ] At minimum, logo turns off; raising brightness resumes the linked level, not the old manual level.
 - [ ] Disable the switch: slider restores the original saved 50% and becomes editable again.
-- [ ] Repeat with Breathe, Music and Pattern: effect peak follows brightness; Manual Off, Automatic and Smart darkness retain priority.
+- [ ] Repeat with Breathe, Music and Pattern: effect peak follows brightness; Manual Off retains priority.
 - [ ] Closed-lid lighting uses the manual brightness, with no change to existing safety limits.
 - [ ] Relaunch and check preference persistence, zero-brightness recovery and missing display readings.
 
@@ -63,3 +81,68 @@ Distribution gate: Developer ID signing and notarization for public release, or 
 - [ ] Turn Launch at Login off, quit/reopen and log out/in. Verify it remains off and is not registered again automatically.
 - [ ] Verify an already registered item is not registered again; an older unregistered installation receives one default attempt on upgrade.
 - [ ] If macOS rejects the first attempt, verify the error is visible and manual retry is available, without repeated automatic attempts.
+
+
+## Professional distribution and updates (2.0.0)
+
+- [ ] Build from the real GitHub repository; verify the app Info.plist contains the intended `LogoGlowUpdateRepository` and the release link points to it. Build outside a clone without configuration; confirm the default publisher repository is embedded. Verify invalid explicit override stops the build.
+- [ ] Compare older, equal and newer published stable versions. Test no stable release, offline, rate limit and invalid response; prereleases must never be offered. Compare out-of-order tags, newer releases lacking DMGs, and verify the exact release link. Confirm no background requests; check only on explicit user action. Confirm no updates are installed automatically.
+- [ ] GitHub Actions build completes on macOS arm64 and produces downloadable test artifacts; CI does not publish a release.
+- [ ] Run Developer ID signing/notarization with your credentials. Verify the stapled DMG and clean Gatekeeper-enabled installation, login approval, audio permissions, and the private lighting interface under hardened runtime.
+- [ ] Verify SHA-256 after packaging and after notarization (`shasum -a 256 -c ...sha256`). Capture fresh screenshots without removed modes and replace the historical screenshots.
+- [ ] Hardware tests above pass before declaring a stable release. No claim of measured CPU improvement, full localization or automatic update installation.
+
+## v2.2.0 personalization and localization
+
+- [ ] Reorder Music before Battery, hide Performance, quit and reopen; verify order and visibility. Activate a hidden modifier via profile or existing preference and verify its stop control is visible. Reset menu; confirm original groups.
+- [ ] Export/import preferences with custom menu; old v2.1.5 JSON still imports.
+- [ ] Test Traditional Chinese and Simplified Chinese across guide, every editor, tutorial, login prompts, Updates and right-click controls; inspect truncation and VoiceOver.
+- [ ] Run Breathe, Pattern and Music; compare the animated main preview to physical LED. Verify simulations in Pattern/Notifications are labeled and don't drive hardware. Toggle preview off.
+- [ ] Restart with Battery, Breathe, Pattern, Off and Music; verify saved mode. Restart Mic with and without permission; test retry. Focus and Countdown must not automatically start; single Morse must not replay.
+- [ ] Manually check from an older build against a real stable release with DMG and notes. Verify correct release notes, no notes for current version, correct Update URL, no background requests, and no pre-releases.
+
+## v2.2.1 compact layout, search and dragging
+
+- [ ] Switch Full → Compact → Full with default and customized order; verify popover resizes, every visible control remains reachable, and previews and safety indicators work. Quit and reopen; verify density persisted.
+- [ ] Drag Music above Battery, then below Countdown, then back. Test dropping in the upper and lower halves, first and last positions, cancellation, scrolling, and invalid external drops. Checkbox changes must not reorder or activate lights. Verify the new order persists and restore defaults works.
+- [ ] Use VoiceOver move actions with no visible arrow buttons. Test small displays, both Chinese languages and long labels.
+- [ ] Search guide by mode name, section, instruction keywords, mixed case, Chinese characters, and unmatched queries. Clear query; confirm original grouped guide and normal expansion behavior. Hidden functions remain documented.
+- [ ] Import v2.2.0 preferences (Full default), and export/import Compact preferences. Verify manual Updates and release notes still work.
+
+## v2.2.2 update reliability
+- Publish a tested stable release with its matching DMG, checksum and LogoGlow-update.json; mark it latest.
+- Test a v2.2.2 build against a genuinely newer manifest-bearing stable release.
+- Verify release notes, exact release link, and fallback to REST for an older release with no manifest.
+- Verify a simulated 403/429 respects retry headers and Open releases remains usable.
+- Verify Updates never shows unrelated lighting descriptions.
+
+## v2.2.3 main menu navigation
+- [ ] Switch Full / Compact directly on the main page. Open App Settings, Updates, Customize Main Menu, guide and a lighting editor from Compact: all must use full-size layout and return to Compact.
+- [ ] Click the icon, text and empty center of every settings row; navigation or expansion must work without clicking the chevron. Expanded controls must not collapse the section.
+- [ ] Verify six-dot grips, individual rounded cards, trailing checkboxes, blue drop highlight and drag preview in both appearances and Chinese languages. Drag by name or grip; checkbox clicks must not drag.
+- [ ] Verify persisted ordering, first/last position, cancellation, scrolling, VoiceOver actions, and stable-release manifest packaging.
+
+## v2.2.4 independent compact menu
+- [ ] Open both editors from App Settings. Reorder and hide functions independently. Confirm neither editor changes the selected main layout.
+- [ ] Compact displays at most six selected functions. Uncheck one and select another; reorder; test zero selections, reset, restart and preference export/import.
+- [ ] Activate a mode or lid control in Full, hide it in Compact, switch to Compact and verify the six-function cap and working Full shortcut to the active control.
+- [ ] Confirm all new labels in both Chinese languages and verify drag interactions on macOS.
+
+## v2.2.5 layout and live reorder
+
+- [ ] Compare Full and Compact: header, preview, icons, row heights, dividers, brightness and footer use equal dimensions. Compact still displays at most six selected functions.
+- [ ] Drag cards upward and downward in each editor. Verify other rows animate out of the way before release, the blue card and direction cue track the dragged item, and order persists after release or interruption.
+- [ ] Drag past several rows and test scrolling, first/last positions, reversing direction, release outside the list and Escape; verify no duplicate rows or stale highlight.
+- [ ] Toggle checkboxes and test independent layouts, six-slot cap, VoiceOver movement actions and macOS Reduce Motion.
+
+## v2.2.6 direct mouse tracking (requires native macOS)
+- [ ] In the real menu-bar popover, press and hold the six-dot grip and then move the pointer up/down in both editors. Repeat using the function label. The card must follow the pointer without a system drag badge.
+- [ ] Move through several slots, reverse direction and release. Check that other rows animate and only the final order is saved. Test click without movement, release outside the card, and close the popover mid-drag; no stale highlight on reopen.
+- [ ] Drag toward either visible edge and verify auto-scroll, including scrolling to first/last positions. Test trackpad/mouse and Reduce Motion.
+- [ ] Toggle checkboxes without dragging; verify six-slot cap, separate saved arrangements, VoiceOver move actions, restart persistence and update manifest.
+
+## v2.2.7 slider appearance (requires native macOS)
+
+- Check main brightness in Full and Compact; no gray ticks under the track.
+- Open Breathe, Music (including advanced), Morse Code, Pattern, Notifications, Night Mode, Welcome Light and Lock Light. Every slider must have a clean track and no tick marks.
+- Verify minimum, maximum, original step increments, labels and saved values. Confirm disabled brightness while following the screen remains unchanged.

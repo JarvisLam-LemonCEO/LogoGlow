@@ -16,11 +16,6 @@ print("Beat detector: peak=\(peak), silence=\(silence)")
 for kind in PatternKind.allCases {
     for i in -100...200 { let v=kind.sample(Double(i)/100); precondition(v.isFinite && (0...1).contains(v)) }
 }
-precondition(smartRule(battery:0.04,plugged:false,hour:1,quiet:true,charging:true) == .critical)
-precondition(smartRule(battery:0.9,plugged:true,hour:1,quiet:true,charging:true) == .quiet)
-precondition(smartRule(battery:0.19,plugged:false,hour:12,quiet:true,charging:true) == .low)
-precondition(smartRule(battery:0.9,plugged:true,hour:12,quiet:true,charging:true) == .charging)
-precondition(smartRule(battery:nil,plugged:false,hour:12,quiet:true,charging:true) == .normal)
 let s=ExternalSignal(kind:"progress",value:0.5,updated:10,ttl:30)
 precondition(s.valid(at:20) && !s.valid(at:41) && !s.valid(at:9))
 let c=ControlCommand(id:"x",action:"mode",mode:"Steady",value:nil,updated:10)
@@ -29,7 +24,7 @@ let p=LightingPreset(name:"Desk",mode:"Steady",brightness:0.5,pattern:.breathe,d
 precondition(p.valid); var bad=p; bad.brightness=2; precondition(!bad.valid)
 let saved=try! JSONEncoder().encode(p); precondition((try! JSONDecoder().decode(LightingPreset.self,from:saved)).id == p.id)
 for style in MusicStyle.allCases { precondition(detector.features.level(style) == 0) }
-print("Patterns, Smart rules, signal expiry, preset round-trip, and music silence: PASS")
+print("Patterns, signal expiry, preset round-trip, and music silence: PASS")
 func lidEligible(requested: Bool = true, logoOn: Bool = true, lidClosed: Bool = true,
     systemAwake: Bool = true, displayAwake: Bool = true, battery: Double? = 0.75,
     thermalSafe: Bool = true, expired: Bool = false, supported: Bool = true, sourceKnown: Bool = true) -> Bool {
@@ -175,3 +170,268 @@ for state in [LoginRegistrationState.notRegistered, .notFound, .requiresApproval
     precondition(defaultLoginAction(installed:true, handled:true, state:state) == .keepExisting)
 }
 print("Default login one-time registration and opt-out policy: PASS")
+
+for old in ["Agents", "Smart", "Automatic", "Native recovery"] {
+    precondition(migrateLightingMode(old) == "Steady")
+    precondition(!isSelectableLightingMode(old))
+}
+precondition(migrateLightingMode("Off") == "Off")
+precondition(migrateLightingMode("Music") == "Music")
+precondition(isSelectableLightingMode("Music"))
+print("Removed-mode migration and selection: PASS")
+precondition(ReleaseVersion("v2.10.0")! > ReleaseVersion("2.9.9")!)
+precondition(ReleaseVersion("v2.0.0")! == ReleaseVersion("2.0.0")!)
+precondition(ReleaseVersion("2.0.0-rc.1") == nil)
+precondition(ReleaseVersion("2.0") == nil)
+precondition(ReleaseVersion("2.-1.0") == nil)
+precondition(GitHubRepository("owner/LogoGlow")?.latestURL.absoluteString == "https://api.github.com/repos/owner/LogoGlow/releases/latest")
+for bad in ["", "https://github.com/owner/repo", "owner/../repo", "owner/repo?x=y", "owner/..", "owner/repo#test"] { precondition(GitHubRepository(bad) == nil) }
+precondition(PublicRelease(tag_name:"v2.1.0",draft:false,prerelease:false).isNewer(than:"2.0.0") == true)
+precondition(PublicRelease(tag_name:"v2.0.0",draft:false,prerelease:false).isNewer(than:"2.0.0") == false)
+precondition(PublicRelease(tag_name:"v3.0.0",draft:false,prerelease:true).isNewer(than:"2.0.0") == nil)
+print("GitHub repository validation and release version comparison: PASS")
+
+// v2.1.0: new lighting and preference features.
+precondition(isNightHour(23,start:23,end:7) && isNightHour(3,start:23,end:7) && !isNightHour(7,start:23,end:7))
+precondition(isNightHour(12,start:9,end:18) && !isNightHour(18,start:9,end:18) && !isNightHour(12,start:12,end:12))
+precondition(countdownLevel(remaining:60,length:60)==1 && countdownLevel(remaining:0,length:60)==0.05)
+for kind in [PatternKind.lighthouse,.echo,.candlelight,.ripple,.slowFade,.twinWave] { for i in 0...100 { precondition((0...1).contains(kind.sample(Double(i)/100))) } }
+var tune=MusicTuning(); tune.band = .mid; tune.mid = 2
+let bands=MusicFeatures(adaptive:0.1,bass:0.2,mid:0.3,treble:0.4)
+precondition(abs(tune.response(bands,style:.ambient)-0.6)<0.0001)
+var delay=MusicDelayBuffer(); precondition(delay.sample(time:0,value:0.8,delay:0.25)==0); precondition(delay.sample(time:0.3,value:0.2,delay:0.25)==0.8)
+let prefs210=PreferenceArchive(numbers:["brightness":0.5],strings:["mode":"Countdown"],switches:["followScreenBrightness":true],pro:ProPreferences(),presets:[])
+precondition(prefs210.valid)
+let restored210=try! JSONDecoder().decode(PreferenceArchive.self,from:JSONEncoder().encode(prefs210)); precondition(restored210.valid)
+var invalid210=prefs210; invalid210.numbers["brightness"]=2; precondition(!invalid210.valid); invalid210=prefs210; invalid210.strings["mode"]="Smart"; precondition(!invalid210.valid)
+print("v2.1.0 night scheduling, countdown, patterns, band tuning, delay, and preferences: PASS")
+
+// v2.1.1: exact release navigation and uploaded DMG detection.
+let updateRepo = GitHubRepository("owner/LogoGlow")!
+precondition(updateRepo.releaseURL(tag:"v2.1.2")?.absoluteString == "https://github.com/owner/LogoGlow/releases/tag/v2.1.2")
+precondition(updateRepo.releaseURL(tag:"../other") == nil)
+let sampleRelease = try! JSONDecoder().decode(PublicRelease.self, from: Data("""
+{"tag_name":"v2.1.2","draft":false,"prerelease":false,"assets":[{"name":"LogoGlow-2.1.2-arm64.dmg","state":"uploaded","size":1234}]}
+""".utf8))
+precondition(sampleRelease.hasDMG && sampleRelease.isNewer(than:"2.1.1") == true)
+precondition(!PublicRelease(tag_name:"v2.1.2",draft:false,prerelease:false).hasDMG)
+for asset in [ReleaseAsset(name:"file.dmg.sha256",state:"uploaded",size:10),ReleaseAsset(name:"file.dmg",state:"new",size:10),ReleaseAsset(name:"file.dmg",state:"uploaded",size:0)] { precondition(!asset.isDMG) }
+print("DMG asset and exact release URL: PASS")
+
+// v2.1.2: second-accurate durations with backwards-compatible storage.
+let oldCountdown = CountdownDuration(savedMinutes:120)
+precondition(oldCountdown.hours == 2 && oldCountdown.minutes == 0 && oldCountdown.seconds == 0)
+var duration212 = CountdownDuration(savedMinutes:0)
+precondition(duration212.totalSeconds == 0)
+duration212.hours=1; duration212.minutes=2; duration212.seconds=3
+precondition(duration212.totalSeconds == 3723)
+precondition(CountdownDuration(savedMinutes:Double(duration212.totalSeconds)/60) == duration212)
+precondition(CountdownDuration(savedMinutes:1.0/60).totalSeconds == 1)
+precondition(CountdownDuration(savedMinutes:Double.infinity).totalSeconds == 0)
+precondition(CountdownDuration(savedMinutes:99999).totalSeconds == 86399)
+precondition(CountdownDuration.clock(remaining:3722.01) == "01:02:03")
+precondition(CountdownDuration.clock(remaining:0) == "00:00:00")
+var durationPreferences=ProPreferences()
+durationPreferences.countdownMinutes=Double(duration212.totalSeconds)/60
+precondition(durationPreferences.valid)
+let durationJSON=try! JSONEncoder().encode(durationPreferences)
+precondition((try! JSONDecoder().decode(ProPreferences.self,from:durationJSON)).countdownDuration == duration212)
+durationPreferences.countdownMinutes=0
+precondition(durationPreferences.valid)
+durationPreferences.countdownMinutes=1440
+precondition(!durationPreferences.valid)
+print("v2.1.2 countdown units, limits, clock and preference compatibility: PASS")
+
+// v2.1.3: select the highest eligible uploaded DMG independently of API ordering.
+let goodDMG213 = ReleaseAsset(name:"LogoGlow-arm64.dmg", state:"uploaded", size:123)
+let older213 = PublicRelease(tag_name:"v2.1.2",draft:false,prerelease:false,assets:[goodDMG213])
+let newer213 = PublicRelease(tag_name:"v2.1.4",draft:false,prerelease:false,assets:[goodDMG213])
+let missing213 = PublicRelease(tag_name:"v2.1.5",draft:false,prerelease:false)
+let pre213 = PublicRelease(tag_name:"v2.2.0",draft:false,prerelease:true,assets:[goodDMG213])
+let draft213 = PublicRelease(tag_name:"v9.0.0",draft:true,prerelease:false,assets:[goodDMG213])
+let bad213 = PublicRelease(tag_name:"nightly",draft:false,prerelease:false,assets:[goodDMG213])
+let all213 = [missing213,older213,draft213,pre213,bad213,newer213]
+precondition(ReleaseSelection(releases:all213,current:"2.1.3").available?.tag_name == "v2.1.4")
+precondition(ReleaseSelection(releases:all213,current:"2.1.4").available == nil)
+precondition(ReleaseSelection(releases:[pre213],current:"2.1.3").status.contains("stable releases"))
+precondition(ReleaseSelection(releases:[missing213],current:"2.1.3").status.contains("no uploaded DMG"))
+precondition(ReleaseSelection(releases:[newer213],current:"2.1.4").available == nil)
+precondition(ReleaseSelection(releases:[],current:"2.1.3").status.contains("No published"))
+precondition(updateHTTPError(403,rateRemaining:"0").contains("rate limit"))
+precondition(updateHTTPError(404,rateRemaining:nil).contains("public"))
+precondition(updateRepo.listURL.absoluteString == "https://api.github.com/repos/owner/LogoGlow/releases?per_page=100")
+print("v2.1.3 release selection and diagnostics: PASS")
+
+for mode in ["Breathe","Music","Pattern","Focus","Countdown","Notifications","Morse Code"] { precondition(hasLightingEditor(mode)) }
+for mode in ["Battery","Charging","Heartbeat","Mic","Performance","Progress","Meeting","Steady","Off"] { precondition(!hasLightingEditor(mode)) }
+precondition(ReleaseSelection(releases:[pre213,draft213],current:"2.1.3").available == nil)
+print("v2.1.5 stable-only updates and editor eligibility: PASS")
+
+// v2.2.0 menu order, persistence, legacy prefs and restart policy.
+var customMenu=MainMenuLayout()
+customMenu.move("Music",by:-1)
+precondition(customMenu.order.firstIndex(of:"Music")! < customMenu.order.firstIndex(of:"Heartbeat")!)
+customMenu.setVisible("Performance",false)
+precondition(!customMenu.visible.contains("Performance"))
+let malformedMenu=MainMenuLayout(order:["Music","Music","Unrecognized"],hidden:["Music","Unrecognized"])
+precondition(malformedMenu.normalized.order.count==MainMenuLayout.standard.count)
+precondition(malformedMenu.normalized.order.first=="Music" && malformedMenu.normalized.hidden==["Music"])
+var menuPrefs=ProPreferences(); menuPrefs.mainMenu=customMenu; menuPrefs.livePreview=false
+let menuData=try! JSONEncoder().encode(menuPrefs)
+let decodedMenu=try! JSONDecoder().decode(ProPreferences.self,from:menuData)
+precondition(decodedMenu.mainMenu==customMenu && decodedMenu.livePreview==false && decodedMenu.valid)
+var oldPrefs=try! JSONSerialization.jsonObject(with:menuData) as! [String:Any]
+oldPrefs.removeValue(forKey:"mainMenu"); oldPrefs.removeValue(forKey:"livePreview")
+let decodedOld=try! JSONDecoder().decode(ProPreferences.self,from:JSONSerialization.data(withJSONObject:oldPrefs))
+precondition(decodedOld.mainMenu==nil && decodedOld.livePreview==nil && decodedOld.valid)
+for mode in ["Off","Steady","Music","Mic","Breathe","Pattern","Countdown","Focus"] { precondition(restoredLightingMode(mode,repeatingMorse:false)==mode) }
+precondition(restoredLightingMode("Morse Code",repeatingMorse:false)=="Steady")
+precondition(restoredLightingMode("Morse Code",repeatingMorse:true)=="Morse Code")
+precondition(restoredLightingMode("Smart",repeatingMorse:false)=="Steady")
+precondition(restoredLightingMode("Unknown",repeatingMorse:false)=="Steady")
+let release220=PublicRelease(tag_name:"v2.2.0",draft:false,prerelease:false,assets:[goodDMG213],body:"## Changes\n- New feature")
+precondition(ReleaseSelection(releases:[release220],current:"2.1.5").available?.notes=="## Changes\n- New feature")
+precondition(ReleaseSelection(releases:[release220],current:"2.2.0").available==nil)
+let noNotes220=try! JSONDecoder().decode(PublicRelease.self,from:Data("{\"tag_name\":\"v2.2.0\",\"draft\":false,\"prerelease\":false,\"assets\":[]}".utf8))
+precondition(noNotes220.notes.isEmpty)
+let tooLongNotes=PublicRelease(tag_name:"v2.2.0",draft:false,prerelease:false,body:String(repeating:"a",count:13000))
+precondition(tooLongNotes.notes.count==12000)
+print("v2.2.0 menu, backwards compatibility, restoration and release notes: PASS")
+
+// v2.2.1 drag insertion in either direction, preferences and multilingual guide search.
+var draggedMenu=MainMenuLayout()
+draggedMenu.setVisible("Music",false)
+precondition(draggedMenu.move("Music",relativeTo:"Follow Screen Brightness",after:false))
+precondition(draggedMenu.order.first=="Music" && draggedMenu.hidden.contains("Music"))
+precondition(draggedMenu.move("Music",relativeTo:"Countdown",after:true))
+precondition(draggedMenu.order.last=="Music")
+precondition(draggedMenu.move("Music",relativeTo:"Battery",after:true))
+precondition(draggedMenu.order[draggedMenu.order.firstIndex(of:"Battery")!+1]=="Music")
+let unchangedDrag=draggedMenu
+precondition(!draggedMenu.move("Music",relativeTo:"Music",after:false))
+precondition(!draggedMenu.move("Unknown",relativeTo:"Battery",after:true))
+precondition(!draggedMenu.move("Battery",relativeTo:"Unknown",after:false))
+precondition(draggedMenu==unchangedDrag && Set(draggedMenu.order)==Set(MainMenuLayout.standard))
+var compactPrefs=ProPreferences(); compactPrefs.mainMenu=draggedMenu; compactPrefs.menuDensity = .compact
+let compactData=try! JSONEncoder().encode(compactPrefs)
+let compactDecoded=try! JSONDecoder().decode(ProPreferences.self,from:compactData)
+precondition(compactDecoded.menuDensity == .compact && compactDecoded.mainMenu==draggedMenu && compactDecoded.valid)
+var oldDensity=try! JSONSerialization.jsonObject(with:compactData) as! [String:Any]
+oldDensity.removeValue(forKey:"menuDensity")
+let decodedDensity=try! JSONDecoder().decode(ProPreferences.self,from:JSONSerialization.data(withJSONObject:oldDensity))
+precondition(decodedDensity.menuDensity==nil && (decodedDensity.menuDensity ?? .full) == .full && decodedDensity.mainMenu==draggedMenu)
+let searchFields=["Countdown","Activity","Select hours, minutes and seconds.","倒數計時","選擇小時、分鐘和秒。","倒计时","选择小时、分钟和秒。"]
+for query in ["COUNTDOWN","hours seconds","activity countdown","倒數","倒计时","分鐘","分钟","ＣＯＵＮＴＤＯＷＮ","   "] { precondition(guideSearchMatches(query,fields:searchFields),query) }
+precondition(!guideSearchMatches("Music",fields:searchFields))
+precondition(!guideSearchMatches("countdown battery",fields:searchFields))
+print("v2.2.1 drag insertion, layout persistence and multilingual search: PASS")
+
+let updateRepo222 = GitHubRepository("JarvisLam-LemonCEO/LogoGlow")!
+precondition(updateRepo222.manifestURL.absoluteString == "https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest/download/LogoGlow-update.json")
+let manifest222 = Data(#"{"schema":1,"tag":"v2.2.3","prerelease":false,"dmg":"LogoGlow-2.2.3-arm64.dmg","size":120,"notes":"New version"}"#.utf8)
+let decoded222 = ReleaseManifest.decode(manifest222)!
+precondition(ReleaseSelection(releases:[decoded222], current:"2.2.2").available?.notes == "New version")
+precondition(ReleaseSelection(releases:[decoded222], current:"2.2.3").available == nil)
+let text222 = String(data:manifest222,encoding:.utf8)!
+for invalid in [text222.replacingOccurrences(of:"false",with:"true"), text222.replacingOccurrences(of:"120",with:"0"), text222.replacingOccurrences(of:"2.2.3-arm64",with:"2.2.2-arm64"), text222.replacingOccurrences(of:".dmg",with:".dmg.sha256"), "{}"] {
+    precondition(ReleaseManifest.decode(Data(invalid.utf8)) == nil)
+}
+let now222 = Date(timeIntervalSince1970:1000)
+precondition(updateRetryDeadline(code:403,remaining:"0",reset:"4600",retryAfter:nil,now:now222)?.timeIntervalSince1970 == 4600)
+precondition(updateRetryDeadline(code:429,remaining:nil,reset:nil,retryAfter:"120",now:now222)?.timeIntervalSince1970 == 1120)
+precondition(updateRetryDeadline(code:403,remaining:nil,reset:nil,retryAfter:nil,now:now222)?.timeIntervalSince1970 == 1060)
+precondition(updateRetryDeadline(code:404,remaining:nil,reset:nil,retryAfter:nil,now:now222) == nil)
+print("Release manifest and API retry deadline tests passed.")
+
+// v2.2.4 separate compact settings and strict slot limit.
+let defaultCompact = MainMenuLayout.compactDefault
+precondition(defaultCompact.visible == ["Follow Screen Brightness", "Battery", "Charging", "Breathe", "Music", "Pattern"])
+var six = defaultCompact
+precondition(!six.setCompactVisible("Countdown", true) && six == defaultCompact)
+precondition(six.setCompactVisible("Battery", false) && six.visible.count == 5)
+precondition(six.setCompactVisible("Countdown", true) && six.visible.count == 6)
+precondition(six.move("Countdown", relativeTo: "Music", after: false))
+precondition(six.visible.firstIndex(of: "Countdown")! + 1 == six.visible.firstIndex(of: "Music")!)
+precondition(six.visible.count == 6 && !six.visible.contains("Battery"))
+precondition(!six.setCompactVisible("Unknown", true))
+var separate = ProPreferences(); separate.mainMenu = draggedMenu; separate.compactMenu = six; separate.menuDensity = .compact
+let roundTrip224 = try! JSONDecoder().decode(ProPreferences.self, from: JSONEncoder().encode(separate))
+precondition(roundTrip224.valid && roundTrip224.mainMenu == draggedMenu && roundTrip224.compactMenu == six)
+precondition(decodedDensity.compactMenu == nil && defaultCompact.visible.count == 6)
+precondition(MainMenuLayout().limited(to: 6).visible.count == 6)
+precondition(malformedMenu.limited(to: 6).visible.count == 6)
+for name in six.visible { precondition(six.setCompactVisible(name, false)) }
+precondition(six.visible.isEmpty && six.order.count == MainMenuLayout.standard.count)
+precondition(six.setCompactVisible("Sleep Light", true) && six.visible == ["Sleep Light"])
+print("v2.2.4 independent compact menu, six-slot limit, drag and persistence: PASS")
+
+// v2.2.5 live hover movement: cross the target's prior slot in either direction.
+var liveFull = MainMenuLayout()
+liveFull.setVisible("Music", false)
+precondition(liveFull.moveAcross("Music", target: "Heartbeat") == .up)
+precondition(liveFull.order.firstIndex(of: "Music")! + 1 == liveFull.order.firstIndex(of: "Heartbeat")!)
+precondition(liveFull.moveAcross("Music", target: "Countdown") == .down)
+precondition(liveFull.order.last == "Music")
+precondition(liveFull.moveAcross("Music", target: "Follow Screen Brightness") == .up)
+precondition(liveFull.order.first == "Music" && liveFull.hidden.contains("Music"))
+let beforeSelf = liveFull
+precondition(liveFull.moveAcross("Music", target: "Music") == nil && liveFull == beforeSelf)
+precondition(liveFull.moveAcross("Music", target: "Unknown") == nil && liveFull == beforeSelf)
+var liveCompact = MainMenuLayout.compactDefault
+let originalCompactVisibility = Set(liveCompact.visible)
+precondition(liveCompact.moveAcross("Pattern", target: "Battery") == .up)
+precondition(liveCompact.visible[1] == "Pattern")
+precondition(liveCompact.moveAcross("Pattern", target: "Music") == .down)
+precondition(liveCompact.visible.last == "Pattern")
+precondition(Set(liveCompact.visible) == originalCompactVisibility && liveCompact.visible.count == 6)
+precondition(liveFull == beforeSelf)
+print("v2.2.5 live drag direction, first/last, visibility and layout independence: PASS")
+
+// v2.2.6 direct pointer tracking: stable origin, slot thresholds, reversal and commit.
+let initial226 = MainMenuLayout.compactDefault
+var mouse226 = MenuDragSession(source:"Music",order:initial226.order)!
+let pitch226 = MenuDragSession.rowPitch
+precondition(mouse226.targetIndex == 4 && mouse226.committed(to:initial226) == nil)
+mouse226.update(delta:-pitch226*0.49)
+precondition(mouse226.targetIndex == 4 && mouse226.sourceY < 4*pitch226)
+mouse226.update(delta:-pitch226*0.51)
+precondition(mouse226.targetIndex == 3 && mouse226.direction == .up && mouse226.previewOrder[3] == "Music")
+precondition(mouse226.y(for:"Breathe") == 4*pitch226)
+mouse226.update(delta:pitch226*0.8)
+precondition(mouse226.targetIndex == 5 && mouse226.direction == .down && mouse226.previewOrder[5] == "Music")
+mouse226.update(delta:-10000)
+precondition(mouse226.previewOrder.first == "Music" && mouse226.sourceY == 0)
+mouse226.update(delta:10000)
+precondition(mouse226.previewOrder.last == "Music" && mouse226.sourceY == Double(initial226.order.count-1)*pitch226)
+let end226=mouse226
+mouse226.update(delta:.nan)
+precondition(mouse226 == end226)
+let saved226=mouse226.committed(to:initial226)!
+precondition(saved226.order.last == "Music" && Set(saved226.visible) == Set(initial226.visible) && saved226.visible.count == 6)
+precondition(initial226.order[4] == "Music")
+var changed226=initial226; changed226.move("Music",by:-1)
+precondition(mouse226.committed(to:changed226) == nil)
+mouse226.update(delta:0)
+precondition(mouse226.previewOrder == initial226.order && mouse226.committed(to:initial226) == nil)
+var full226=MainMenuLayout(); full226.setVisible("Music",false)
+var fullMouse226=MenuDragSession(source:"Music",order:full226.order)!
+fullMouse226.update(delta:-pitch226*2)
+precondition(fullMouse226.committed(to:full226)!.hidden.contains("Music"))
+precondition(MenuDragSession(source:"Unknown",order:full226.order)==nil)
+precondition(MenuDragSession(source:"Music",order:["Music","Music"])==nil)
+print("v2.2.6 fixed-coordinate pointer tracking, reversal, commit and visibility: PASS")
+
+// v2.2.7: preserve every original slider's increments and bounds without native tick marks.
+for (range, step) in [(3.0...10.0, 0.5), (0.1...1.0, 0.05), (0.60...1.50, 0.05), (0.0...2.0, 0.05), (0.0...0.5, 0.025), (0.02...1.0, 0.01), (2.0...10.0, 0.5), (2.0...15.0, 0.5), (0.05...1.0, 0.05), (2.0...20.0, 1.0)] {
+    precondition(quantizedSliderValue(range.lowerBound - 1, in: range, step: step) == range.lowerBound)
+    precondition(quantizedSliderValue(range.upperBound + 1, in: range, step: step) == range.upperBound)
+    precondition(quantizedSliderValue(.nan, in: range, step: step) == range.lowerBound)
+    for i in 0...1000 {
+        let raw = range.lowerBound + (range.upperBound - range.lowerBound) * Double(i) / 1000
+        let result = quantizedSliderValue(raw, in: range, step: step)
+        precondition(range.contains(result))
+        precondition(abs(result - raw) <= step / 2 + 1e-9)
+        precondition(abs(quantizedSliderValue(result, in: range, step: step) - result) < 1e-9)
+    }
+}
+print("v2.2.7 tick-free slider increments and bounds: PASS")
