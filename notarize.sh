@@ -5,7 +5,7 @@ cd "$(dirname "$0")"
 : "${LOGOGLOW_NOTARY_PROFILE:?Set the name of a notarytool Keychain profile.}"
 [[ "$LOGOGLOW_SIGN_IDENTITY" == 'Developer ID Application:'* ]] || { echo 'Developer ID Application identity required.' >&2; exit 1; }
 bash package.sh
-dmg="dist/LogoGlow-2.2.7-$(uname -m).dmg"
+dmg="dist/LogoGlow-2.3.0-$(uname -m).dmg"
 xcrun notarytool submit "$dmg" --keychain-profile "$LOGOGLOW_NOTARY_PROFILE" --wait
 xcrun stapler staple "$dmg"
 xcrun stapler validate "$dmg"

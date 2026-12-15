@@ -161,15 +161,15 @@ private enum LightMode: String, CaseIterable, Identifiable {
         switch self {
         case .steady: return "Fixed logo brightness, or follows the screen when enabled."
         case .off: return "Dark, even after you quit."
-        case .breathe: return "One gentle breath every five seconds by default."
+        case .breathe: return "Customizable inhale, hold and exhale durations."
         case .battery: return "Brightness follows remaining battery charge."
         case .mic: return "Reacts to room sound. Nothing is recorded or sent."
         case .music: return "Adaptive beat, build-up and drop lighting from system audio."
         case .morse: return "Flashes your message as Morse code using short dots and long dashes. Type a message and press Play in the main menu. Adjust timing using the settings button beside Morse Code."
         case .nativeFallback: return "Native lighting recovery. Select an effect or restart LogoGlow to retry."
-        case .charging: return "Breathes while charging; steady when plugged in and not charging."
+        case .charging: return "Separate patterns for charging and fully charged."
         case .performance: return "Follows total CPU utilization."
-        case .heartbeat: return "A soft double pulse."
+        case .heartbeat: return "Customizable heart rate, pulse intensity and rhythm."
         case .pattern: return "Your own repeatable lighting pattern."
         case .focus: return "Start a focus timer; the logo dims as time passes."
         case .progress: return "Shows progress supplied by an opted-in local script."
@@ -478,6 +478,16 @@ private final class MicMeter {
     @Published private(set) var countdownCompleted = false
     private var countdownEnd = 0.0, countdownLength = 0.0, countdownFinished = 0.0
     private var welcomeStart: Double?
+    private var welcomeEvent = WelcomeEvent.startup
+    private var pendingWelcome: (event: WelcomeEvent, expires: Double)?
+    @Published private(set) var countdownPaused = false
+    @Published var timerPresetName = ""
+    @Published private(set) var focusStage = FocusStage.work
+    @Published private(set) var completedWork = 0
+    @Published private var focusNextAt = 0.0
+    var focusTransitionPending: Bool { focusNextAt > 0 }
+    private var micSmoothed = 0.0
+    private var breathEpoch: Double?
     @Published private(set) var pauseUntil: Double? = nil
     @Published var tutorialOpen = false
     private var nightHour = 0
@@ -485,14 +495,22 @@ private final class MicMeter {
     var paused: Bool { pauseUntil.map { $0 > now } ?? false }
     func pauseLighting(minutes: Double) { guard mode != .off, effectsAvailable else { return }; pauseUntil=now+clamp(minutes,1,120)*60; stopMic(); stopMusic(); stopLidSession("Lighting paused."); nextTarget=0 }
     func resumeLighting() { pauseUntil=nil; lidArmGate.reset(); nextTarget=0 }
-    func startCountdown() { guard pro.countdownDuration.totalSeconds > 0 else { return }; if mode != .countdown { select(.countdown) }; guard mode == .countdown else { return }; countdownLength=Double(pro.countdownDuration.totalSeconds); countdownEnd=now+countdownLength; countdownRemaining=countdownLength; countdownRunning=true; countdownCompleted=false; countdownFinished=0 }
+    func startCountdown() { guard pro.countdownDuration.totalSeconds > 0 else { return }; if mode != .countdown { select(.countdown) }; guard mode == .countdown else { return }; countdownLength=Double(pro.countdownDuration.totalSeconds); countdownEnd=now+countdownLength; countdownRemaining=countdownLength; countdownRunning=true; countdownPaused=false; countdownCompleted=false; countdownFinished=0 }
     func clearCountdownCompletion() { if countdownCompleted { countdownCompleted=false; countdownFinished=0; nextTarget=0 } }
-    func stopCountdown() { countdownRunning=false; countdownCompleted=false; countdownRemaining=0; countdownFinished=0 }
-    func triggerWelcome() { if pro.welcome && effectMode && !closed && !locked && !screenSleeping && !systemSleeping { welcomeStart=now; nextTarget=0 } }
+    func stopCountdown() { countdownRunning=false; countdownPaused=false; countdownCompleted=false; countdownRemaining=0; countdownFinished=0 }
+    func pauseCountdown() { guard countdownRunning else { return }; countdownRemaining=max(0,countdownEnd-now); if countdownRemaining>0 { countdownRunning=false; countdownPaused=true } }
+    func resumeCountdown() { guard countdownPaused, mode == .countdown else { return }; countdownEnd=now+countdownRemaining; countdownPaused=false; countdownRunning=true }
+    func saveTimerPreset() { let name=timerPresetName.trimmingCharacters(in:.whitespacesAndNewlines); let item=TimerPreset(name:name,seconds:pro.countdownDuration.totalSeconds,kind:pro.countdownKind); guard item.valid,pro.upgrades.countdownPresets.count<50 else { return }; pro.upgrades.countdownPresets.append(item); timerPresetName="" }
+    func applyTimerPreset(_ item: TimerPreset) { guard item.valid,!countdownRunning,!countdownPaused else { return }; pro.countdownMinutes=Double(item.seconds)/60; pro.countdownKind=item.kind; clearCountdownCompletion() }
+    func triggerWelcome(_ event: WelcomeEvent = .startup) {
+        guard pro.welcome, effectMode else { pendingWelcome=nil; return }
+        guard !closed, !locked, !screenSleeping, !systemSleeping, !paused, !screenGate.dark else { pendingWelcome=(event,now+10); return }
+        pendingWelcome=nil; welcomeEvent=event; welcomeStart=now; nextTarget=0
+    }
     func finishTutorial() { tutorialOpen=false; prefs.set(true,forKey:"tutorialSeen210") }
     func saveMusicPreset() { let item=MusicPreset(name:musicPresetName.trimmingCharacters(in:.whitespacesAndNewlines),tuning:pro.tuning,style:musicStyle.rawValue,intensity:intensity); guard item.valid,pro.musicPresets.count<50 else { featureStatus="Enter a valid preset name."; return }; pro.musicPresets.append(item); musicPresetName="" }
     func useMusicPreset(_ item: MusicPreset) { guard item.valid else { return }; pro.tuning=item.tuning; musicStyle=MusicStyle(rawValue:item.style) ?? .adaptive; intensity=item.intensity }
-    func addProfile() { let name=presetName.trimmingCharacters(in:.whitespacesAndNewlines); let item=LightingPreset(name:name,mode:mode == .nativeFallback ? "Steady" : mode.rawValue,brightness:brightness,pattern:patternKind,duration:patternDuration,minimum:patternMinimum,period:period,intensity:intensity,patternPeak:patternPeak,morseMessage:morseMessage,morseUnit:morseUnit,morseRepeat:morseRepeat,musicTuning:pro.tuning,musicStyle:musicStyle.rawValue,followScreen:followScreenBrightness); guard item.valid,presets.count<50 else { featureStatus="Enter a valid profile name."; return }; presets.append(item); savePresets(); presetName="" }
+    func addProfile() { let name=presetName.trimmingCharacters(in:.whitespacesAndNewlines); let item=LightingPreset(name:name,mode:mode == .nativeFallback ? "Steady" : mode.rawValue,brightness:brightness,pattern:patternKind,duration:patternDuration,minimum:patternMinimum,period:period,intensity:intensity,patternPeak:patternPeak,morseMessage:morseMessage,morseUnit:morseUnit,morseRepeat:morseRepeat,musicTuning:pro.tuning,musicStyle:musicStyle.rawValue,followScreen:followScreenBrightness,breathTiming:BreathTiming(inhale:pro.upgrades.inhale,hold:pro.upgrades.hold,exhale:pro.upgrades.exhale)); guard item.valid,presets.count<50 else { featureStatus="Enter a valid profile name."; return }; presets.append(item); savePresets(); presetName="" }
     func exportPreferences() {
         var nums:[String:Double]=[:], words:[String:String]=[:], flags:[String:Bool]=[:]
         for key in PreferenceArchive.numericRanges.keys { if let value=prefs.object(forKey:key) as? Double { nums[key]=value } }
@@ -688,8 +706,9 @@ private final class MicMeter {
             }
         }
     }
-    func startFocus() { focusLength = clamp(focusMinutes,1,120)*60; focusEnd = now+focusLength; focusRemaining = focusLength; focusFinished = 0; focusRunning = true }
-    func stopFocus() { focusRunning = false; focusRemaining = 0; focusFinished = 0; focusEnd = 0 }
+    func startFocus() { guard mode == .focus else { return }; completedWork=0; focusStage = .work; focusNextAt=0; beginFocusStage() }
+    private func beginFocusStage() { let minutes=focusStage == .work ? focusMinutes : focusStage == .short ? pro.upgrades.shortBreak : pro.upgrades.longBreak; focusLength=clamp(minutes,1,120)*60; focusEnd=now+focusLength; focusRemaining=focusLength; focusFinished=0; focusRunning=true }
+    func stopFocus() { focusRunning=false; focusRemaining=0; focusFinished=0; focusEnd=0; focusNextAt=0; focusStage = .work; completedWork=0 }
     func toggleLight() { if mode == .off { select(effectsAvailable && previousMode != .off && previousMode != .nativeFallback ? previousMode : (effectsAvailable ? .steady : .nativeFallback)) } else { select(.off) } }
     func setModeToggle(_ selected: LightMode, enabled: Bool) {
         if enabled { if mode != selected { select(selected) } }
@@ -702,7 +721,7 @@ private final class MicMeter {
         guard preset.valid, presets.count < 50 else { featureStatus = "Enter a name (1-80 characters); maximum 50 profiles."; return }
         presets.append(preset); savePresets(); presetName = ""; featureStatus = "Preset saved."
     }
-    func usePreset(_ p: LightingPreset) { guard p.valid, isSelectableLightingMode(p.mode), let selected = LightMode(rawValue:p.mode) else { return }; brightness=p.brightness; patternKind=p.pattern; patternDuration=p.duration; patternMinimum=p.minimum; patternPeak=p.patternPeak ?? 1; period=p.period; intensity=p.intensity; if let tuning=p.musicTuning { pro.tuning=tuning }; if let style=p.musicStyle { musicStyle=MusicStyle(rawValue:style) ?? .adaptive }; if let follow=p.followScreen { followScreenBrightness=follow }; if selected == .morse { if let message=p.morseMessage { morseDraft=message; applyMorse() }; if let unit=p.morseUnit { morseUnit=unit }; if let repeating=p.morseRepeat { morseRepeat=repeating } }; select(selected) }
+    func usePreset(_ p: LightingPreset) { guard p.valid, isSelectableLightingMode(p.mode), let selected = LightMode(rawValue:p.mode) else { return }; brightness=p.brightness; patternKind=p.pattern; patternDuration=p.duration; patternMinimum=p.minimum; patternPeak=p.patternPeak ?? 1; period=p.period; if selected == .breathe { pro.upgrades.inhale=p.breathTiming?.inhale ?? p.period/2; pro.upgrades.exhale=p.breathTiming?.exhale ?? p.period/2; pro.upgrades.hold=p.breathTiming?.hold ?? 0 }; intensity=p.intensity; if let tuning=p.musicTuning { pro.tuning=tuning }; if let style=p.musicStyle { musicStyle=MusicStyle(rawValue:style) ?? .adaptive }; if let follow=p.followScreen { followScreenBrightness=follow }; if selected == .morse { if let message=p.morseMessage { morseDraft=message; applyMorse() }; if let unit=p.morseUnit { morseUnit=unit }; if let repeating=p.morseRepeat { morseRepeat=repeating } }; select(selected) }
     func deletePreset(_ p: LightingPreset) { presets.removeAll { $0.id == p.id }; savePresets() }
     func exportPresets() {
         let dialog = NSSavePanel(); dialog.nameFieldStringValue="LogoGlow-presets.json"
@@ -723,7 +742,8 @@ private final class MicMeter {
         if let until=pauseUntil, t>=until { resumeLighting() }
         if countdownRunning { countdownRemaining=max(0,countdownEnd-t); if countdownRemaining==0 { countdownRunning=false; countdownCompleted=true; countdownFinished=t+12 } }
         if mode == .performance { cpuLevel = simulation ? (sin(t/3)+1)/2 : (cpu.read() ?? cpuLevel) }
-        if focusRunning { focusRemaining=max(0,focusEnd-t); if focusRemaining == 0 { focusRunning=false; focusFinished=t+12 } }
+        if focusRunning { focusRemaining=max(0,focusEnd-t); if focusRemaining == 0 { focusRunning=false; focusFinished=t+12; if pro.upgrades.pomodoro && mode == .focus { if focusStage == .work { completedWork+=1 }; focusStage=pro.upgrades.nextFocusStage(focusStage,completed:completedWork); focusNextAt=t+12 } } }
+        if focusNextAt>0 && t>=focusNextAt { focusNextAt=0; if mode == .focus && pro.upgrades.pomodoro { beginFocusStage() } }
         if scriptControl && !simulation {
             progressSignal=LocalControl.signal("progress"); meetingSignal=LocalControl.signal("meeting"); notificationSignal=LocalControl.signal("notification")
             if let cmd=LocalControl.load("command.json",as:ControlCommand.self), cmd.id != lastCommandID { lastCommandID=cmd.id; if cmd.valid(at:Date().timeIntervalSince1970) {
@@ -783,11 +803,13 @@ private final class MicMeter {
         let d = prefs
         focusMinutes=clamp(d.object(forKey:"focusMinutes") as? Double ?? 25,1,120)
         if let data=d.data(forKey:"proPreferences"), let saved=try? JSONDecoder().decode(ProPreferences.self,from:data), saved.valid { pro=saved }
+
         tutorialOpen = !d.bool(forKey:"tutorialSeen210")
         nightHour=Calendar.current.component(.hour,from:Date())
         followScreenBrightness = d.bool(forKey: "followScreenBrightness")
         if let value = d.object(forKey: "brightness") as? Double { brightness = clamp(value,0.05,1) }
         if let value = d.object(forKey: "period") as? Double { period = clamp(value,3,10) }
+        if pro.modeUpgrades == nil { var upgraded=ModeUpgrades(); upgraded.inhale=period/2; upgraded.exhale=period/2; pro.upgrades=upgraded }
         // Old versions did not automatically prevent sleep. Require a fresh opt-in
         // once on upgrade rather than silently reinterpreting a saved preference.
         if d.bool(forKey: "automaticLidConsentV104") {
@@ -854,7 +876,7 @@ private final class MicMeter {
         }
         for (name, value) in [("com.apple.screenIsLocked", true), ("com.apple.screenIsUnlocked", false)] {
             lockTokens.append(DistributedNotificationCenter.default().addObserver(forName: Notification.Name(name), object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in guard let self else { return }; self.locked = value; self.nextTarget=0; if !value { self.triggerWelcome() } }
+                Task { @MainActor in guard let self else { return }; self.locked = value; self.nextTarget=0; if !value { self.triggerWelcome(.unlock) } }
             })
         }
         triggerWelcome()
@@ -897,7 +919,7 @@ private final class MicMeter {
         musicGeneration += 1
         musicTask?.cancel(); musicTask = nil
         if let meter = music { Task { await meter.stop() } }
-        music = nil; musicActive = false; musicPeak = 0
+        music = nil; musicActive = false; musicPeak = 0; musicBands=MusicFeatures()
         if mode == .music && !musicNeedsAttention { musicStatus="System audio paused." }
     }
     private func startMusic() {
@@ -931,8 +953,8 @@ private final class MicMeter {
         }
         if !simulation, h?.mode != (newMode == .off ? 0 : 2) { status = "Mode change not confirmed by macOS."; return }
         mode = newMode; prefs.set(newMode == .nativeFallback ? "Steady" : newMode.rawValue, forKey: "mode"); automaticDark=false; prefs.set(false,forKey:"automaticWasDark"); pollTime=0; featureStatus = ""; nextFeaturePoll = 0
-        notificationPreviewStart=nil; pauseUntil=nil; welcomeStart=nil; musicDelay.reset()
-        if newMode != .countdown { stopCountdown() }
+        notificationPreviewStart=nil; pauseUntil=nil; welcomeStart=nil; pendingWelcome=nil; musicDelay.reset()
+        if newMode != .countdown { stopCountdown() }; if newMode != .focus { stopFocus() }; micSmoothed=0; breathEpoch=nil
         if newMode == .music { musicAccess.retry(); musicNeedsAttention=false; musicStatus="Checking system audio access…" }
         else { musicStatus="Music is off."; musicNeedsAttention=false }
         if newMode == .off || newMode == .nativeFallback {
@@ -944,7 +966,7 @@ private final class MicMeter {
     }
     func showSleepPreview() {
         guard effectsAvailable, mode != .off, runnable else { return }
-        previewUntil = now + 10; nextPhase = 0; up = true; moving = false; nextTarget = 0; mappingTime = 0
+        previewUntil = now + 10; breathEpoch=nil; nextPhase = 0; up = true; moving = false; nextTarget = 0; mappingTime = 0
     }
     private func pause() {
         if active { h?.reset(awake: !closed && !screenSleeping && !systemSleeping, closed: closed); _ = h?.restoreMapping() }
@@ -967,7 +989,7 @@ private final class MicMeter {
             } else {
                 endClosed(); stopLidSession("Lid opened; preparing for next closure."); lidArmGate.reset()
                 closedDeadline = 0; nextTarget = 0; mappingTime = 0; status = mode.detail
-                if !simulation { _ = LogoHardware.rewriteDisplayBrightness() }; triggerWelcome()
+                if !simulation { _ = LogoHardware.rewriteDisplayBrightness() }; triggerWelcome(.lid)
             }
         }
         guard lid else { return }
@@ -989,7 +1011,7 @@ private final class MicMeter {
             // while eligible, and retry transient writes rather than latching failure.
             if h?.overrideLid() == true {
                 if !closedActive {
-                    closedActive = true; nextPhase = 0; up = true; mappingTime = 0; nextTarget = 0
+                    closedActive = true; breathEpoch=nil; nextPhase = 0; up = true; mappingTime = 0; nextTarget = 0
                     status = sleepLight ? "Sleep light · closed lid, Mac awake" : "Lit with lid closed · Mac awake"
                 }
             } else {
@@ -1002,7 +1024,7 @@ private final class MicMeter {
         if !simulation {
             guard let h, h.installMapping() else { _ = h?.restoreMapping(); status = "Independent mapping unavailable; automatic lighting retained."; return false }
         }
-        resetMorse(); active = true; lastActivation=now; held = false; independent = simulation || (h?.appliedMapping ?? false); nextTarget = 0; nextPhase = 0; up = true
+        resetMorse(); active = true; lastActivation=now; held = false; independent = simulation || (h?.appliedMapping ?? false); nextTarget = 0; nextPhase = 0; up = true; breathEpoch=nil
         return true
     }
     private func readFactor() -> Double? {
@@ -1071,6 +1093,10 @@ private final class MicMeter {
             if !active && mode == .nativeFallback { publishFactor(simulation ? 1 : (h?.factor ?? 0)) }
         }
         featurePoll(t)
+        if let pending=pendingWelcome {
+            if t>=pending.expires || !pro.welcome || !effectMode { pendingWelcome=nil }
+            else if !closed && !locked && !screenSleeping && !systemSleeping && !paused && !screenGate.dark { triggerWelcome(pending.event) }
+        }
         let dark = mode != .off && (screenGate.dark || paused)
         if dark || automaticDark {
             guard !systemSleeping else { return }
@@ -1119,8 +1145,8 @@ private final class MicMeter {
             if t>=nextTarget && !moving { nextTarget=t+0.24; let level=min(brightness,pro.lockLevel)*(0.08+0.92*pro.lockKind.sample(t/5)); if abs(level-current)>0.035 { move(max(0.02,level),over:0.24) } }; return
         }
         if let start=welcomeStart {
-            if t-start>=pro.welcomeSeconds || closedActive || locked { welcomeStart=nil }
-            else { if t>=nextTarget && !moving { nextTarget=t+0.24; let level=brightness*(0.08+0.92*pro.welcomeKind.sample((t-start)/pro.welcomeSeconds)); if abs(level-current)>0.035 { move(max(0.02,level),over:0.24) } }; return }
+            if !pro.welcome || t-start>=pro.welcomeSeconds || closedActive || locked { welcomeStart=nil }
+            else { if t>=nextTarget && !moving { nextTarget=t+0.24; let level=brightness*(0.08+0.92*pro.upgrades.welcomeKind(welcomeEvent,fallback:pro.welcomeKind).sample((t-start)/pro.welcomeSeconds)); if abs(level-current)>0.035 { move(max(0.02,level),over:0.24) } }; return }
         }
         if closedActive && !sleepLight {
             if micActive || micPending { stopMic() }
@@ -1134,11 +1160,15 @@ private final class MicMeter {
         if closedActive || isPreview || mode == .breathe {
             if micActive || micPending { stopMic() }
             if music != nil { stopMusic() }
-            let cycle = closedActive || isPreview ? 5.0 : period
-            let peak = closedActive || isPreview ? min(brightness, 0.45) : brightness
-            if !moving && t >= nextPhase {
-                nextPhase = t + cycle/2
-                move(up ? peak : max(0.025, peak*0.15), over: cycle/2 - 0.12); up.toggle()
+            let lid = closedActive || isPreview
+            let peak = lid ? min(brightness, min(0.45,pro.upgrades.sleepLevel)) : brightness
+            if breathEpoch == nil { breathEpoch=t }
+            if !moving && t >= nextTarget {
+                nextTarget=t+0.24
+                let elapsed=t-(breathEpoch ?? t)+0.24
+                let sample=lid ? PatternKind.breathe.sample(elapsed/pro.upgrades.sleepCycle) : pro.upgrades.breathLevel(elapsed)
+                let level=max(0.025,peak*(0.15+0.85*sample))
+                if abs(level-current)>0.025 { move(level,over:0.24) }
             }
             return
         }
@@ -1146,7 +1176,7 @@ private final class MicMeter {
         case .steady, .battery:
             if t >= nextTarget {
                 nextTarget = t + 0.25
-                let level = mode == .battery ? brightness * (battery ?? 1) : brightness
+                let level = mode == .battery ? brightness * pro.upgrades.batteryLevel(battery ?? 1) : brightness
                 if !moving || abs(level-target) > 0.04 { move(level, over: 0.55) }
             }
         case .mic:
@@ -1154,7 +1184,8 @@ private final class MicMeter {
             if t >= nextTarget {
                 nextTarget = t + 0.20
                 let sample = simulation ? (sin(t*2.5)+1)/2 : mic.level
-                let level = max(0.03, brightness*sample)
+                micSmoothed += (pro.upgrades.micLevel(sample)-micSmoothed)*(1-exp(-0.20/pro.upgrades.micResponse))
+                let level = max(0.03, brightness*micSmoothed)
                 if abs(level-target) > 0.065 || (!moving && abs(level-current) > 0.065) { move(level, over: 0.19) }
             }
         case .music:
@@ -1167,7 +1198,7 @@ private final class MicMeter {
                 }
             }
             if !simulation, let meter = music, t >= nextMusicHealth {
-                nextMusicHealth = t + 0.5
+                nextMusicHealth = t + 0.25
                 let health = meter.health()
                 musicPeak = health.callbackAge < 1 ? clamp(health.peak) : 0; musicBands=meter.snapshot()
                 switch health.state(elapsed: t-musicStartedAt) {
@@ -1200,14 +1231,15 @@ private final class MicMeter {
             guard t >= nextTarget, !moving else { return }
             nextTarget=t+0.24
             let phase=t.truncatingRemainder(dividingBy:3)/3
-            let breath=0.15+0.85*PatternKind.breathe.sample(t/5)
+            let chargeKind=pro.upgrades.chargeKind(charging:power.charging,fullyCharged:power.fullyCharged || (battery ?? 0)>=0.995)
+            let breath=0.15+0.85*chargeKind.sample(t/5)
             let base: Double
             switch mode {
-            case .charging: base = power.plugged ? (power.charging ? breath : 1) : 0.05; setFeatureStatus(power.charging ? "Charging" : power.plugged ? "Connected to power" : "On battery")
+            case .charging: base = power.plugged ? breath : 0.05; setFeatureStatus(power.charging ? "Charging" : power.plugged ? ((power.fullyCharged || (battery ?? 0)>=0.995) ? "Fully charged" : "Connected to power") : "On battery")
             case .performance: base = 0.08+0.92*cpuLevel; setFeatureStatus("CPU: \(Int(cpuLevel*100))%")
-            case .heartbeat: base=0.10+0.90*PatternKind.heartbeat.sample(t/3)
+            case .heartbeat: base=0.10+0.90*pro.upgrades.heartLevel(t)
             case .pattern: base=customPatternLevel(kind:patternKind,elapsed:t,cycle:patternDuration,floor:patternMinimum,peak:patternPeak)
-            case .countdown: base=countdownRunning ? countdownLevel(remaining:countdownRemaining,length:countdownLength) : (countdownFinished>t ? 0.08+0.92*pro.countdownKind.sample(t/3) : 0.12)
+            case .countdown: base=(countdownRunning || countdownPaused) ? countdownLevel(remaining:countdownRemaining,length:countdownLength) : (countdownFinished>t ? 0.08+0.92*pro.countdownKind.sample(t/3) : 0.12)
             case .focus: base=focusRunning ? 0.10+0.90*clamp(focusRemaining/max(1,focusLength)) : (focusFinished>t ? 0.15+0.85*PatternKind.doublePulse.sample(phase) : 0.12)
             case .progress: base=progressSignal?.value ?? 0.05; featureStatus=progressSignal.map { "Progress: \(Int($0.value*100))%" } ?? "Waiting for a progress signal"
             case .meeting: base=meetingSignal?.value == 1 ? 1 : 0.05; featureStatus=meetingSignal?.value == 1 ? "Meeting active" : "Waiting for a meeting signal"
@@ -1330,6 +1362,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
     @State private var editor: LightMode?
     @State private var settingsPage: String?
     @State private var guideQuery = ""
+    @State private var welcomePreviewEvent = WelcomeEvent.startup
     @State private var menuDrag: MenuDragSession?
     @State private var menuDragDensity: MainMenuDensity?
     private func clearMenuDrag() { menuDrag=nil; menuDragDensity=nil }
@@ -1445,7 +1478,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
                 value: $model.litWithLidClosed, disabled: !model.effectsAvailable, indicator: model.litWithLidClosed ? lidIndicator : nil)
             rowDivider()
             toggleRow("Sleep Light", symbol: "moon.zzz", color: .indigo,
-                value: $model.sleepLight, disabled: !model.effectsAvailable, indicator: model.sleepLight ? lidIndicator : nil, editPage: model.sleepLight ? nil : "Sleep Light")
+                value: $model.sleepLight, disabled: !model.effectsAvailable, indicator: model.sleepLight ? lidIndicator : nil, editPage: "Sleep Light")
         }
     }
     private func modeRow(_ mode: LightMode) -> some View {
@@ -1588,7 +1621,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
         switch name {
         case "Follow Screen Brightness": toggleRow(name,symbol:"sun.min",color:.gray,value:$model.followScreenBrightness,disabled:!model.effectsAvailable)
         case "Lit with Lid Closed": toggleRow(name,symbol:"laptopcomputer",color:.gray,value:$model.litWithLidClosed,disabled:!model.effectsAvailable,indicator:model.litWithLidClosed ? lidIndicator : nil)
-        case "Sleep Light": toggleRow(name,symbol:"moon.zzz",color:.indigo,value:$model.sleepLight,disabled:!model.effectsAvailable,indicator:model.sleepLight ? lidIndicator : nil,editPage:model.sleepLight ? nil : name)
+        case "Sleep Light": toggleRow(name,symbol:"moon.zzz",color:.indigo,value:$model.sleepLight,disabled:!model.effectsAvailable,indicator:model.sleepLight ? lidIndicator : nil,editPage:name)
         case "Night Mode": toggleRow(name,symbol:"moon.stars",color:.indigo,value:$model.pro.night,editPage:name)
         case "Welcome Light": toggleRow(name,symbol:"sunrise",color:.orange,value:$model.pro.welcome,editPage:name)
         case "Lock Light": toggleRow(name,symbol:"lock",color:.blue,value:$model.pro.lockLight,editPage:name)
@@ -1664,6 +1697,12 @@ private struct MenuMouseHandle: NSViewRepresentable {
         VStack(alignment:.leading,spacing:8) {
             HStack { Text(model.tr("Estimated BPM")); Spacer(); Text(model.musicBands.bpm>0 ? String(format:"%.0f",model.musicBands.bpm) : "—").monospacedDigit() }
             ForEach(0..<3,id:\.self) { index in HStack { Text(model.tr(["Bass","Midrange","Treble"][index])).frame(width:65,alignment:.leading); ProgressView(value:clamp([model.musicBands.bass,model.musicBands.mid,model.musicBands.treble][index])) } }
+            Text(model.tr("Live FFT spectrum")).font(.caption.weight(.medium))
+            HStack(alignment:.bottom,spacing:3) {
+                ForEach(0..<16,id:\.self) { i in
+                    RoundedRectangle(cornerRadius:2).fill(Color.accentColor).frame(height:max(2,CGFloat(model.musicBands.spectrum[i])*62)).frame(maxWidth:.infinity)
+                }
+            }.frame(height:64,alignment:.bottom).padding(8).background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:8)).accessibilityLabel(model.tr("Live FFT spectrum"))
             Picker(model.tr("Frequency range"),selection:$model.pro.tuning.band) { ForEach(FrequencyBand.allCases,id:\.self) { Text(model.tr($0.rawValue)).tag($0) } }
             levelSlider("Sensitivity",value:$model.pro.tuning.sensitivity,range:0...2,step:0.05,suffix:String(format:"%.2f×",model.pro.tuning.sensitivity))
             levelSlider("Bass sensitivity",value:$model.pro.tuning.bass,range:0...2,step:0.05,suffix:String(format:"%.2f×",model.pro.tuning.bass))
@@ -1680,14 +1719,17 @@ private struct MenuMouseHandle: NSViewRepresentable {
         switch mode {
         case .steady: return "Use the main brightness slider or Follow Screen Brightness. Turn all effect switches off to return to Steady."
         case .off: return "Turn off the master switch. Turn it back on to restore lighting."
-        case .battery, .charging, .heartbeat, .performance: return "Enable its switch in the main menu. This effect has no adjustable parameters beyond main brightness."
-        case .breathe: return "Open the sliders button beside Breathe to choose a cycle of 3–10 seconds."
-        case .music: return "Open Music settings beside its switch. Grant System Audio Recording permission, play audio, then adjust response style, band sensitivity, beat synchronization, delay and silence behavior. BPM and band meters are estimates."
-        case .mic: return "Enable Mic and grant microphone permission. Switch modes to stop capture."
+        case .performance: return "Enable its switch in the main menu. This effect has no adjustable parameters beyond main brightness."
+        case .battery: return "Open Battery settings to adjust brightness at 0%, 50% and 100% battery charge."
+        case .charging: return "Choose separate patterns for charging and fully charged. Paused charging stays steady."
+        case .heartbeat: return "Adjust heart rate, pulse intensity and rhythm in Heartbeat settings."
+        case .breathe: return "Adjust inhale, hold and exhale durations in Breathe settings."
+        case .music: return "Open Music settings beside its switch. Grant System Audio Recording permission, play audio, then adjust response style, band sensitivity, beat synchronization, delay and silence behavior. The live FFT graph shows frequency magnitudes; BPM and band meters are estimates."
+        case .mic: return "Enable Mic and grant microphone permission. Adjust noise gate, sensitivity and response time. Switch modes to stop capture."
         case .morse: return "Type a message in the main menu and press Play. Use Repeat to loop and the sliders button to change dot length."
-        case .pattern: return "Open Pattern settings to choose a style, cycle, minimum and peak brightness. Save or import presets there. New patterns include Lighthouse, Echo, Candlelight, Ripple, Slow Fade and Twin Wave."
-        case .focus: return "Open Focus settings, select a duration and press Start focus. Stop timer cancels it."
-        case .countdown: return "Open Countdown settings, choose hours, minutes and seconds, select a completion effect, then press Start countdown. The switch alone does not start the timer."
+        case .pattern: return "Open Pattern settings to choose a style, cycle, minimum and peak brightness. Save or import presets there. Includes 25 animated patterns, from Breathe to Cascade."
+        case .focus: return "Open Focus settings for a single timer or Pomodoro work and break sessions. Stop timer cancels the session."
+        case .countdown: return "Choose hours, minutes and seconds, a completion effect and timer presets. Pause, resume or restart while active."
         case .progress, .meeting, .notifications: return "Enable Local integrations in App Settings if needed and send a local script or Shortcut signal. Notifications settings let you customize and test the light style. These modes do not read other apps."
         case .nativeFallback: return "Internal recovery only."
         }
@@ -1695,7 +1737,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
     private func specialDetail(_ name: String) -> String {
         switch name {
         case "Night Mode": return "Enable Night Mode and use its sliders button to choose start and end hours and a brightness ceiling. It preserves the current effect. Equal hours disable the schedule."
-        case "Welcome Light": return "Enable Welcome Light and choose its pattern and duration using the sliders button. It plays on launch, unlock or lid opening, then restores the previous effect."
+        case "Welcome Light": return "Enable Welcome Light and choose a pattern for startup, unlock and lid opening. The shared duration applies to all three events."
         case "Lock Light": return "Enable Lock Light and choose its pattern and brightness using the sliders button. It runs while locked and awake, without preventing sleep."
         case "Lit with Lid Closed", "Sleep Light": return "Enable while the lid is open on AC or battery. Sleep Light takes priority when both are on. Check the readiness status before closing. This is not true sleep: standalone lighting keeps the Mac awake for up to 30 minutes from preparation, stops below 20% battery or at serious thermal pressure, and restores sleep on exit. Use on a ventilated desk only; disable before transport."
         case "Follow Screen Brightness": return "Enable on the main menu to follow the built-in brightness keys, Control Center and automatic brightness. Effects use the screen level as a ceiling. Disable to restore manual brightness. Manual Off takes priority. Closed-lid lighting uses saved manual brightness."
@@ -1712,9 +1754,12 @@ private struct MenuMouseHandle: NSViewRepresentable {
             levelSlider("Night brightness",value:$model.pro.nightLevel,range:0.02...1,step:0.01,suffix:"\(Int(model.pro.nightLevel*100))%")
         case "Welcome Light":
             Toggle(model.tr(name),isOn:$model.pro.welcome)
-            Picker(model.tr("Pattern"),selection:$model.pro.welcomeKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
+            Picker(model.tr("Startup"),selection:$model.pro.welcomeKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
+            sourcePatternPicker("Unlock",\.unlockPattern,fallback:model.pro.welcomeKind)
+            sourcePatternPicker("Lid opening",\.lidPattern,fallback:model.pro.welcomeKind)
             levelSlider("Duration",value:$model.pro.welcomeSeconds,range:2...10,step:0.5,suffix:String(format:"%.1f s",model.pro.welcomeSeconds))
-            Button(model.tr("Preview")) { model.triggerWelcome() }.disabled(!model.pro.welcome || !model.effectsAvailable || model.mode == .off)
+            Picker(model.tr("Preview event"),selection:$welcomePreviewEvent) { ForEach(WelcomeEvent.allCases,id:\.self) { Text(model.tr($0.rawValue)).tag($0) } }
+            Button(model.tr("Preview")) { model.triggerWelcome(welcomePreviewEvent) }.disabled(!model.pro.welcome || !model.effectsAvailable || model.mode == .off)
         case "Lock Light":
             Toggle(model.tr(name),isOn:$model.pro.lockLight)
             Picker(model.tr("Pattern"),selection:$model.pro.lockKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
@@ -1726,7 +1771,10 @@ private struct MenuMouseHandle: NSViewRepresentable {
             if name == "Sleep Light" { Toggle(model.tr(name),isOn:$model.sleepLight).disabled(!model.effectsAvailable) }
             else { Toggle(model.tr(name),isOn:$model.litWithLidClosed).disabled(!model.effectsAvailable) }
             Label(model.tr(model.simulation ? "Simulation only" : model.lidStatus),systemImage:lidIndicator).font(.caption).fixedSize(horizontal:false,vertical:true)
-            if name == "Sleep Light" { Button(model.tr("Preview Sleep Light for 10 seconds")) { model.showSleepPreview() }.disabled(!model.effectsAvailable || model.mode == .off) }
+            if name == "Sleep Light" {
+                upgradeSlider("Sleep brightness",\.sleepLevel,range:0.05...0.45,step:0.01,format:"%.0f%%",multiplier:100)
+                upgradeSlider("Breathing cycle",\.sleepCycle,range:3...15,step:0.5,format:"%.1f s")
+                Button(model.tr("Preview Sleep Light for 10 seconds")) { model.showSleepPreview() }.disabled(!model.effectsAvailable || model.mode == .off) }
         default: EmptyView()
         }
     }
@@ -1879,17 +1927,36 @@ private struct MenuMouseHandle: NSViewRepresentable {
     }
     private var countdownOptions: some View {
         VStack(alignment:.leading,spacing:10) {
-            Text(CountdownDuration.clock(remaining:model.countdownRunning || model.countdownCompleted ? model.countdownRemaining : Double(model.pro.countdownDuration.totalSeconds)))
+            Text(CountdownDuration.clock(remaining:model.countdownRunning || model.countdownPaused || model.countdownCompleted ? model.countdownRemaining : Double(model.pro.countdownDuration.totalSeconds)))
                 .font(.system(size:32,weight:.semibold,design:.monospaced)).frame(maxWidth:.infinity)
             HStack(spacing:8) {
                 countdownComponent("Hours",keyPath:\.hours,range:0...23)
                 countdownComponent("Minutes",keyPath:\.minutes,range:0...59)
                 countdownComponent("Seconds",keyPath:\.seconds,range:0...59)
-            }.disabled(model.countdownRunning)
-            Picker(model.tr("Completion effect"),selection:$model.pro.countdownKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }.disabled(model.countdownRunning)
+            }.disabled(model.countdownRunning || model.countdownPaused)
+            Picker(model.tr("Completion effect"),selection:$model.pro.countdownKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }.disabled(model.countdownRunning || model.countdownPaused)
             if model.countdownCompleted { Text(model.tr("Countdown complete")).font(.caption).foregroundStyle(.secondary).frame(maxWidth:.infinity) }
-            if model.countdownRunning { Button(model.tr("Stop timer")) { model.stopCountdown() }.frame(maxWidth:.infinity) }
-            else { Button(model.tr("Start countdown")) { model.startCountdown() }.buttonStyle(.borderedProminent).frame(maxWidth:.infinity).disabled(!model.effectsAvailable || model.mode == .off || model.pro.countdownDuration.totalSeconds == 0) }
+            HStack {
+                if model.countdownRunning { Button(model.tr("Pause")) { model.pauseCountdown() }; Button(model.tr("Stop timer")) { model.stopCountdown() } }
+                else if model.countdownPaused { Button(model.tr("Resume")) { model.resumeCountdown() }.buttonStyle(.borderedProminent); Button(model.tr("Stop timer")) { model.stopCountdown() } }
+                else { Button(model.tr("Start countdown")) { model.startCountdown() }.buttonStyle(.borderedProminent).disabled(!model.effectsAvailable || model.mode == .off || model.pro.countdownDuration.totalSeconds == 0) }
+                if model.countdownRunning || model.countdownPaused || model.countdownCompleted { Button(model.tr("Restart")) { model.startCountdown() }.disabled(model.mode == .off || !model.effectsAvailable) }
+            }.frame(maxWidth:.infinity)
+            Divider()
+            Text(model.tr("Timer presets")).font(.headline)
+            HStack { TextField(model.tr("Preset name"),text:$model.timerPresetName); Button(model.tr("Save")) { model.saveTimerPreset() } }.disabled(model.countdownRunning || model.countdownPaused)
+            ForEach(model.pro.upgrades.countdownPresets) { item in
+                HStack { Text(item.name).lineLimit(1); Spacer(); Text(CountdownDuration.clock(remaining:Double(item.seconds))).monospacedDigit(); Button(model.tr("Apply")) { model.applyTimerPreset(item) }.disabled(model.countdownRunning || model.countdownPaused); Button { model.pro.upgrades.countdownPresets.removeAll { $0.id == item.id } } label: { Image(systemName:"trash") } }
+            }
+        }
+    }
+    private func upgradeSlider(_ title:String, _ key:WritableKeyPath<ModeUpgrades,Double>, range:ClosedRange<Double>, step:Double, format:String, multiplier:Double = 1) -> some View {
+        levelSlider(title,value:Binding(get:{model.pro.upgrades[keyPath:key]},set:{model.pro.upgrades[keyPath:key]=$0}),range:range,step:step,suffix:String(format:format,model.pro.upgrades[keyPath:key]*multiplier))
+    }
+    private func sourcePatternPicker(_ title:String, _ key:WritableKeyPath<ModeUpgrades,PatternKind?>, fallback:PatternKind) -> some View {
+        Picker(model.tr(title),selection:Binding<PatternKind?>(get:{model.pro.upgrades[keyPath:key]},set:{model.pro.upgrades[keyPath:key]=$0})) {
+            Text(model.tr("Use default pattern")).tag(Optional<PatternKind>.none)
+            ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag(Optional($0)) }
         }
     }
     @ViewBuilder private func modeOptions(_ mode: LightMode) -> some View {
@@ -1898,10 +1965,26 @@ private struct MenuMouseHandle: NSViewRepresentable {
             guideText(model.tr("Use the main brightness slider. The master switch restores your last mode when turned back on."))
             Toggle(model.tr("Option-Command-L shortcut"), isOn: Binding(get: { model.hotkeyEnabled }, set: { model.setHotkey($0) })).disabled(model.simulation)
         case .breathe:
-            HStack { Text(model.tr("Cycle duration")); Spacer(); Text(String(format:"%.1f s",model.period)).monospacedDigit() }
-            tickFreeSlider(value:$model.period,in:3...10,step:0.5).accessibilityLabel(model.tr("Breathing cycle"))
+            upgradeSlider("Inhale",\.inhale,range:1...10,step:0.5,format:"%.1f s")
+            upgradeSlider("Hold",\.hold,range:0...10,step:0.5,format:"%.1f s")
+            upgradeSlider("Exhale",\.exhale,range:1...10,step:0.5,format:"%.1f s")
         case .battery:
             if let battery=model.battery { Text(model.tr("Battery") + ": \(Int(battery*100))%") }
+            upgradeSlider("Brightness at 0% battery",\.batteryEmpty,range:0...1,step:0.05,format:"%.0f%%",multiplier:100)
+            upgradeSlider("Brightness at 50% battery",\.batteryHalf,range:0...1,step:0.05,format:"%.0f%%",multiplier:100)
+            upgradeSlider("Brightness at 100% battery",\.batteryFull,range:0...1,step:0.05,format:"%.0f%%",multiplier:100)
+            GeometryReader { g in
+                Path { path in
+                    for i in 0...100 { let f=Double(i)/100; let pt=CGPoint(x:g.size.width*CGFloat(f),y:g.size.height*CGFloat(1-model.pro.upgrades.batteryLevel(f))); if i==0 { path.move(to:pt) } else { path.addLine(to:pt) } }
+                }.stroke(Color.accentColor,lineWidth:2)
+            }.frame(height:62).padding(8).background(Color.secondary.opacity(0.08),in:RoundedRectangle(cornerRadius:8))
+        case .charging:
+            Picker(model.tr("While charging"),selection:$model.pro.upgrades.chargingPattern) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
+            Picker(model.tr("Fully charged"),selection:$model.pro.upgrades.chargedPattern) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
+        case .heartbeat:
+            upgradeSlider("Heart rate",\.heartBPM,range:30...120,step:1,format:"%.0f BPM")
+            upgradeSlider("Pulse intensity",\.heartIntensity,range:0...1,step:0.05,format:"%.0f%%",multiplier:100)
+            Picker(model.tr("Rhythm"),selection:$model.pro.upgrades.heartRhythm) { ForEach(HeartRhythm.allCases,id:\.self) { Text(model.tr($0.rawValue)).tag($0) } }
         case .music:
             guideText(model.tr("Music uses an audio-only Core Audio tap. Allow System Audio Recording when macOS asks; screen recording is not needed. Play a song to check the input meter."))
             if model.mode == .music {
@@ -1919,14 +2002,25 @@ private struct MenuMouseHandle: NSViewRepresentable {
             musicAdvanced
         case .mic:
             guideText(model.tr("Enable Mic and grant microphone permission when requested. Switch modes to stop capture."))
+            upgradeSlider("Noise gate",\.micGate,range:0...0.5,step:0.01,format:"%.0f%%",multiplier:100)
+            upgradeSlider("Sensitivity",\.micGain,range:0.1...3,step:0.05,format:"%.2f×")
+            upgradeSlider("Response time",\.micResponse,range:0.1...1,step:0.05,format:"%.2f s")
         case .morse:
             morseOptions
         case .pattern:
             patternOptions
         case .focus:
             guideText(model.tr("Choose a duration and start the timer here. The logo dims during the session and pulses briefly when time is up."))
-            if model.focusRunning {
-                Text(String(format:"%02d:%02d",Int(model.focusRemaining)/60,Int(model.focusRemaining)%60)).font(.title.monospacedDigit())
+            Toggle(model.tr("Pomodoro"),isOn:$model.pro.upgrades.pomodoro).disabled(model.focusRunning || model.focusTransitionPending)
+            if model.pro.upgrades.pomodoro {
+                upgradeSlider("Short break (minutes)",\.shortBreak,range:1...60,step:1,format:"%.0f")
+                upgradeSlider("Long break (minutes)",\.longBreak,range:1...60,step:1,format:"%.0f")
+                upgradeSlider("Work sessions before long break",\.workCount,range:2...8,step:1,format:"%.0f")
+                Text(model.tr(model.focusStage.rawValue) + " · " + String(format:model.tr("%d completed sessions"),model.completedWork))
+            }
+            if model.focusRunning || model.focusTransitionPending {
+                if model.focusTransitionPending { Text(model.tr("Next session starts after the completion effect.")).font(.caption).foregroundStyle(.secondary) }
+                Text(CountdownDuration.clock(remaining:model.focusRemaining)).font(.title.monospacedDigit())
                 Button(model.tr("Stop timer")) { model.stopFocus() }
             } else {
                 Stepper(String(format:model.tr("%d minute session"),Int(model.focusMinutes)),value:$model.focusMinutes,in:1...120,step:1)
@@ -2041,7 +2135,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
     private var notificationOptions: some View {
         VStack(alignment:.leading,spacing:9) {
             guideText(model.tr("Choose how a local notification signal lights the logo. Preview works without script permission. This does not monitor Notification Center."))
-            Picker(model.tr("Light style"),selection:$model.notificationKind) { ForEach(PatternKind.allCases) { Text(model.tr($0.rawValue)).tag($0) } }
+            Picker(model.tr("Light style"),selection:$model.notificationKind) { ForEach(PatternKind.notificationChoices) { Text(model.tr($0.rawValue)).tag($0) } }
             if model.livePreviewEnabled { animatedPatternPreview(kind:model.notificationKind,cycle:model.notificationCycle,floor:model.notificationMinimum,peak:model.notificationPeak) }
             patternGraph(kind:model.notificationKind,floor:model.notificationMinimum,peak:model.notificationPeak)
             levelSlider("Cycle",value:$model.notificationCycle,range:2...15,step:0.5,suffix:String(format:"%.1f s",model.notificationCycle))
@@ -2191,7 +2285,7 @@ private struct MenuMouseHandle: NSViewRepresentable {
 
             }
             if model.guideOpen && settingsPage == nil && !model.featureStatus.isEmpty { Text(model.tr(model.featureStatus)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true) }
-            if settingsPage == nil && (model.guideOpen || !model.available || model.status.contains("rejected") || model.status.contains("could not") || model.status.contains("Native lighting") || model.status.contains("unavailable") || model.status.contains("denied") || model.status.contains("not confirmed") || model.status.contains("Mic restored")) { Text(model.tr(model.status)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if settingsPage == nil && (!model.available || model.status.contains("rejected") || model.status.contains("could not") || model.status.contains("Native lighting") || model.status.contains("unavailable") || model.status.contains("denied") || model.status.contains("not confirmed") || model.status.contains("Mic restored")) { Text(model.tr(model.status)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }.toggleStyle(.switch).padding(.bottom, 4) }
             Divider().opacity(0.7)
             if !model.guideOpen {

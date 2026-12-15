@@ -96,7 +96,7 @@ final class MusicMeter {
         var p: Float = 0
         for i in 0..<count { let x = samples[i]; if x.isFinite { p = max(p, abs(x)) } }
         _ = detector.process(samples, count: count, rate: rate, time: t)
-        // The callback queue owns the detector; only a small scalar snapshot is shared.
+        // The callback queue owns the detector; only a small feature snapshot is shared.
         lock.lock(); features = detector.features; stamp = t; buffers &+= 1; peak = Double(p)
         if p > 0.0001 { signalStamp = t }; lock.unlock()
     }

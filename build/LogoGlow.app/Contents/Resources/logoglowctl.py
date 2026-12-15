@@ -2,7 +2,7 @@
 """Local, opt-in control for scripts and Shortcuts; no private data or network."""
 import argparse, json, pathlib, tempfile, os, time, uuid, math
 ROOT = pathlib.Path.home() / 'Library/Application Support/LogoGlow/Control'
-MODES = ['Steady','Off','Breathe','Battery','Mic','Music','Morse Code','Automatic','Charging','Performance','Heartbeat','Pattern','Focus','Progress','Meeting','Notifications','Smart']
+MODES = ['Steady','Off','Breathe','Battery','Mic','Music','Morse Code','Charging','Performance','Heartbeat','Pattern','Focus','Progress','Meeting','Notifications','Countdown']
 def write(name, data):
     ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
     if ROOT.is_symlink(): raise ValueError('Control directory must not be a symlink')

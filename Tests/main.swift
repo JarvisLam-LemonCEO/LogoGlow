@@ -262,8 +262,8 @@ precondition(updateHTTPError(404,rateRemaining:nil).contains("public"))
 precondition(updateRepo.listURL.absoluteString == "https://api.github.com/repos/owner/LogoGlow/releases?per_page=100")
 print("v2.1.3 release selection and diagnostics: PASS")
 
-for mode in ["Breathe","Music","Pattern","Focus","Countdown","Notifications","Morse Code"] { precondition(hasLightingEditor(mode)) }
-for mode in ["Battery","Charging","Heartbeat","Mic","Performance","Progress","Meeting","Steady","Off"] { precondition(!hasLightingEditor(mode)) }
+for mode in ["Breathe","Music","Pattern","Focus","Countdown","Notifications","Morse Code","Battery","Charging","Heartbeat","Mic"] { precondition(hasLightingEditor(mode)) }
+for mode in ["Performance","Progress","Meeting","Steady","Off"] { precondition(!hasLightingEditor(mode)) }
 precondition(ReleaseSelection(releases:[pre213,draft213],current:"2.1.3").available == nil)
 print("v2.1.5 stable-only updates and editor eligibility: PASS")
 
@@ -435,3 +435,35 @@ for (range, step) in [(3.0...10.0, 0.5), (0.1...1.0, 0.05), (0.60...1.50, 0.05),
     }
 }
 print("v2.2.7 tick-free slider increments and bounds: PASS")
+
+// v2.3.0 effect upgrades and backward-compatible preferences.
+precondition(PatternKind.allCases.filter { $0 != .steady }.count == 25)
+for kind in PatternKind.allCases { for i in -100...1000 { precondition((0...1).contains(kind.sample(Double(i)/200))) } }
+var upgrades = ModeUpgrades()
+precondition(upgrades.valid)
+upgrades.batteryEmpty=0.1; upgrades.batteryHalf=0.3; upgrades.batteryFull=0.9
+precondition(abs(upgrades.batteryLevel(0.25)-0.2)<1e-9 && abs(upgrades.batteryLevel(0.75)-0.6)<1e-9)
+upgrades.micGate=0.1; upgrades.micGain=2
+precondition(upgrades.micLevel(0.05)==0 && upgrades.micLevel(1)==1)
+upgrades.inhale=2; upgrades.hold=1; upgrades.exhale=3
+precondition(upgrades.breathLevel(0)==0 && abs(upgrades.breathLevel(1)-0.5)<1e-9 && upgrades.breathLevel(2.5)==1 && upgrades.breathLevel(6)==0)
+for rhythm in HeartRhythm.allCases { upgrades.heartRhythm=rhythm; for i in 0...500 { precondition((0...1).contains(upgrades.heartLevel(Double(i)/100))) } }
+upgrades.chargingPattern = .ocean; upgrades.chargedPattern = .aurora
+precondition(upgrades.chargeKind(charging:true,fullyCharged:false) == .ocean && upgrades.chargeKind(charging:false,fullyCharged:true) == .aurora && upgrades.chargeKind(charging:false,fullyCharged:false) == .steady)
+precondition(upgrades.nextFocusStage(.work,completed:1) == .short && upgrades.nextFocusStage(.work,completed:4) == .long && upgrades.nextFocusStage(.long,completed:4) == .work)
+upgrades.unlockPattern = .firefly
+precondition(upgrades.welcomeKind(.unlock,fallback:.breathe) == .firefly && upgrades.welcomeKind(.lid,fallback:.breathe) == .breathe)
+upgrades.countdownPresets=[TimerPreset(name:"Tea",seconds:180,kind:.zen)]
+var upgradedPrefs=ProPreferences(); upgradedPrefs.upgrades=upgrades
+let upgradedRoundTrip=try! JSONDecoder().decode(ProPreferences.self,from:JSONEncoder().encode(upgradedPrefs))
+precondition(upgradedRoundTrip.valid && upgradedRoundTrip.upgrades.countdownPresets[0].seconds==180)
+let legacyUpgradePrefs=try! JSONDecoder().decode(ProPreferences.self,from:JSONEncoder().encode(ProPreferences()))
+precondition(legacyUpgradePrefs.modeUpgrades==nil && legacyUpgradePrefs.upgrades.valid)
+var unsafeUpgrade=upgrades; unsafeUpgrade.sleepLevel=0.46; precondition(!unsafeUpgrade.valid)
+let tone=(0..<512).map { Float(0.5*sin(2 * Double.pi * 1000 * Double($0)/48000)) }
+var fft=SpectrumFFT(); tone.withUnsafeBufferPointer { fft.append($0.baseAddress!,count:$0.count) }; fft.analyze(rate:48000)
+precondition(fft.bars.count==16 && fft.bars.allSatisfy { (0...1).contains($0) })
+let strongest=fft.bars.enumerated().max { $0.element<$1.element }!.offset
+precondition((6...8).contains(strongest) && fft.bars[strongest]>0.5)
+print("v2.3.0 patterns, FFT, mode settings, safety and legacy preferences: PASS")
+precondition(PatternKind.notificationChoices.count == 14 && !PatternKind.notificationChoices.contains(.aurora))

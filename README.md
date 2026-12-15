@@ -9,15 +9,52 @@
 <p align="center">
   <a href="https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest">Download</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#personalize-your-menu">Personalization</a> · <a href="#checking-for-updates">Updates</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
 </p>
-<p align="center"><strong>v2.2.7</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+<p align="center"><strong>v2.3.0</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
 
-> **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v2.2.7 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
+> **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v2.3.0 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
+
+## What's new in LogoGlow v2.3.0
+
+### 12 additional lighting patterns
+Aurora, Firefly, Comet, Ocean, Triple Beat, Zen, Staircase, Afterglow, Raindrop, Ember, Pendulum and Cascade. There are now 25 animated patterns, plus Steady where appropriate.
+
+| Pattern | Effect |
+| --- | --- |
+| Aurora | Overlapping soft waves |
+| Firefly | Small bursts of light |
+| Comet | Bright pulse with a fading trail |
+| Ocean | Rhythmic rising and falling waves |
+| Triple Beat | Three pulses followed by a rest |
+| Zen | Slow and gentle breathing |
+| Staircase | Stepwise brightness increase |
+| Afterglow | Quick illumination with a long fade |
+| Raindrop | Repeated soft pulses |
+| Ember | Subtle flickering glow |
+| Pendulum | Balanced triangular cycle |
+| Cascade | Successively weaker pulses |
+
+### Upgraded lighting modes
+- Music 5.0: 512-point FFT, 16-band live spectrum and spectral-flux-assisted beat detection; retains existing response styles and audio controls.
+- Mic 2.0: adjustable noise gate, sensitivity and response time.
+- Heartbeat 2.0: adjustable BPM, intensity and single/double/triple rhythm.
+- Breathe 2.0: separate inhale, hold and exhale durations.
+- Battery 2.0: adjustable 0%, 50% and 100% charge-to-brightness points with interpolation.
+- Charging 2.0: separate charging and fully-charged effects; steady when charge is paused.
+- Sleep Light 2.0: adjustable brightness and breathing cycle with existing lid safety limits.
+- Focus 2.0: single timer or Pomodoro work, short break and long break sessions.
+- Countdown 2.0: pause, resume, restart and named timer presets.
+- Welcome Light 2.0: separate startup, unlock and lid-opening patterns with shared duration.
+
+New controls are localized in English, Traditional Chinese and Simplified Chinese. Full/Compact customization, tick-free sliders, manual update checking and existing preferences are retained. All physical effects remain subject to hardware fade response and permissions. Test the native build before publishing a stable release.
+
+Open each mode using its sliders icon. The new settings are included in the preference backup. Notifications retains its existing controls and original patterns.
+
 
 ## Installation
 
 ### Install the DMG
 
-1. Open the [**Releases** page](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases) and download `LogoGlow-2.2.7-arm64.dmg` if published.
+1. Open the [**Releases** page](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases) and download `LogoGlow-2.3.0-arm64.dmg` if published.
 2. Open the disk image and drag LogoGlow into **Applications**. Quit any previous version first.
 3. Launch LogoGlow and click the filled lightbulb icon in the menu bar.
 4. Enable the master switch and choose a lighting mode. Click **?** for the built-in Mode Guide.
@@ -32,22 +69,22 @@ LogoGlow uses one master switch, an independent brightness slider and clean, mut
 | --- | --- | --- |
 | Essentials | **Steady / Off** | Choose constant brightness or switch the logo off persistently. |
 | Essentials | **Follow Screen Brightness** | Link the logo brightness to the built-in display, including the F1/F2 brightness keys; turn it off to restore manual control. |
-| Essentials | **Battery** | Dims the logo as battery charge falls. |
-| Essentials | **Charging** | Breathes while charging, stays steady on AC when not charging and dims when unplugged. |
+| Essentials | **Battery** | Adjustable battery-to-brightness curve. |
+| Essentials | **Charging** | Separate charging and fully-charged patterns; steady when paused, dim when unplugged. |
 | Lid lighting | **Lit with Lid Closed** | Keeps the logo steady while the closed Mac remains awake, on AC or battery, subject to safety limits. Experimental. |
 | Lid lighting | **Sleep Light** | Gentle breathing with the lid closed while the Mac remains awake. Experimental; not true sleep lighting. |
-| Effects | **Breathe** | Smooth five-second fade cycle by default. |
-| Effects | **Heartbeat** | Soft double-pulse animation. |
+| Effects | **Breathe** | Adjust inhale, hold and exhale durations. |
+| Effects | **Heartbeat** | Adjustable BPM, intensity and single/double/triple rhythm. |
 | Effects | **Music** | Reacts to system audio, beats, buildup and drops; five response styles, frequency-band gains, estimated BPM, delay, silence handling and saved audio presets. |
-| Effects | **Mic** | Reacts to ambient sound with microphone permission. |
-| Effects | **Pattern** | Thirteen editable waveforms, adjustable timing and brightness, named presets and JSON import/export. |
+| Effects | **Mic** | Ambient sound with noise gate, sensitivity and response settings; microphone permission required. |
+| Effects | **Pattern** | Twenty-five animated waveforms, adjustable timing and brightness, named presets and JSON import/export. |
 | Morse Code | **Morse Code player** | Enter a message, press Play/Stop and optionally repeat. Adjust timing with the Morse Code sliders button. |
 | Lighting options | **Night Mode** | Scheduled brightness ceiling; preserves the current effect. |
-| Lighting options | **Welcome Light** | Short configurable animation on startup, unlock or lid opening. |
+| Lighting options | **Welcome Light** | Separate patterns for startup, unlock and lid opening. |
 | Lighting options | **Lock Light** | Configurable effect while locked and awake, without preventing sleep. |
-| Activity | **Countdown** | Hours, minutes and seconds, with a selectable completion animation. |
+| Activity | **Countdown** | Hours, minutes and seconds, pause/resume/restart and saved presets. |
 | Activity | **Performance** | Reflects CPU utilization. |
-| Activity | **Focus** | Dims during a focus timer and pulses on completion. |
+| Activity | **Focus** | Single timer or Pomodoro work and break sessions. |
 | Activity | **Progress** | Reflects progress reported by a trusted local script or Shortcut. |
 | Activity | **Meeting** | Glows when a local integration reports an active meeting. |
 | Activity | **Notifications** | Custom light styles, duration and brightness for local notification signals; includes a Test light button. |
@@ -56,57 +93,58 @@ LogoGlow uses one master switch, an independent brightness slider and clean, mut
 
 ## Screenshots
 
-These 19 original screenshots show LogoGlow **v2.2.7** running in macOS Dark appearance. Click any screenshot to open the original, full-resolution image. The main menu is shown at different scroll positions to cover all sections. Screenshots are UI references, not hardware compatibility tests.
+These 23 original, unique screenshots show LogoGlow **v2.3.0** in macOS Dark appearance. Click a thumbnail to open the original 844 × 1544 PNG. The Full menu is shown at three scroll positions. The Chinese README pages share these English-interface screenshots; localized captions are provided. The screenshots document the interface, not physical LED performance or hardware compatibility.
 
 ### Main menu — Full
 
-The main header, layout selector and animated Apple logo preview remain accessible while browsing the lighting functions. The brightness slider has no dotted tick marks.
-
-| Full - brightness and lid lighting | Full - lighting options and effects | Full - Morse Code and Activity |
+| Brightness and lid lighting | Lighting options and effects | Morse Code and Activity |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/full-essentials.webp"><img src="docs/screenshots/v2.2.7/full-essentials.webp" width="230" alt="LogoGlow v2.2.7 - Full - brightness and lid lighting"></a> | <a href="docs/screenshots/v2.2.7/full-effects.webp"><img src="docs/screenshots/v2.2.7/full-effects.webp" width="230" alt="LogoGlow v2.2.7 - Full - lighting options and effects"></a> | <a href="docs/screenshots/v2.2.7/full-activity.webp"><img src="docs/screenshots/v2.2.7/full-activity.webp" width="230" alt="LogoGlow v2.2.7 - Full - Morse Code and Activity"></a> |
+| <a href="docs/screenshots/v2.3.0/full-essentials.png"><img src="docs/screenshots/v2.3.0/full-essentials.png" width="230" alt="LogoGlow v2.3.0 — Brightness and lid lighting"></a> | <a href="docs/screenshots/v2.3.0/full-effects.png"><img src="docs/screenshots/v2.3.0/full-effects.png" width="230" alt="LogoGlow v2.3.0 — Lighting options and effects"></a> | <a href="docs/screenshots/v2.3.0/full-activity.png"><img src="docs/screenshots/v2.3.0/full-activity.png" width="230" alt="LogoGlow v2.3.0 — Morse Code and Activity"></a> |
 
-### Main menu — Compact and personalization
+### Compact menu and personalization
 
-Compact uses the same design and spacing as Full, with up to six user-selected functions. Both menus have independent saved arrangements, draggable rows and visibility checkboxes.
-
-| Compact mode | Customize Compact Menu | Customize Main Menu |
+| Compact mode | Customize Compact Menu | App Settings |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/compact-menu.webp"><img src="docs/screenshots/v2.2.7/compact-menu.webp" width="230" alt="LogoGlow v2.2.7 - Compact mode"></a> | <a href="docs/screenshots/v2.2.7/customize-compact-menu.webp"><img src="docs/screenshots/v2.2.7/customize-compact-menu.webp" width="230" alt="LogoGlow v2.2.7 - Customize Compact Menu"></a> | <a href="docs/screenshots/v2.2.7/customize-main-menu.webp"><img src="docs/screenshots/v2.2.7/customize-main-menu.webp" width="230" alt="LogoGlow v2.2.7 - Customize Main Menu"></a> |
+| <a href="docs/screenshots/v2.3.0/compact-menu.png"><img src="docs/screenshots/v2.3.0/compact-menu.png" width="230" alt="LogoGlow v2.3.0 — Compact mode"></a> | <a href="docs/screenshots/v2.3.0/customize-compact-menu.png"><img src="docs/screenshots/v2.3.0/customize-compact-menu.png" width="230" alt="LogoGlow v2.3.0 — Customize Compact Menu"></a> | <a href="docs/screenshots/v2.3.0/app-settings.png"><img src="docs/screenshots/v2.3.0/app-settings.png" width="230" alt="LogoGlow v2.3.0 — App Settings"></a> |
 
-### Lid lighting and scheduled effects
+### Power and lid lighting
 
-Configure Sleep Light, Night Mode, Welcome Light and Lock Light in their individual editors. Sleep Light remains subject to the closed-lid safety restrictions described below.
-
-| Sleep Light | Night Mode | Welcome Light |
+| Battery 2.0 — brightness curve | Charging 2.0 — separate effects | Sleep Light 2.0 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/sleep-light.webp"><img src="docs/screenshots/v2.2.7/sleep-light.webp" width="230" alt="LogoGlow v2.2.7 - Sleep Light"></a> | <a href="docs/screenshots/v2.2.7/night-mode.webp"><img src="docs/screenshots/v2.2.7/night-mode.webp" width="230" alt="LogoGlow v2.2.7 - Night Mode"></a> | <a href="docs/screenshots/v2.2.7/welcome-light.webp"><img src="docs/screenshots/v2.2.7/welcome-light.webp" width="230" alt="LogoGlow v2.2.7 - Welcome Light"></a> |
+| <a href="docs/screenshots/v2.3.0/battery.png"><img src="docs/screenshots/v2.3.0/battery.png" width="230" alt="LogoGlow v2.3.0 — Battery 2.0 — brightness curve"></a> | <a href="docs/screenshots/v2.3.0/charging.png"><img src="docs/screenshots/v2.3.0/charging.png" width="230" alt="LogoGlow v2.3.0 — Charging 2.0 — separate effects"></a> | <a href="docs/screenshots/v2.3.0/sleep-light.png"><img src="docs/screenshots/v2.3.0/sleep-light.png" width="230" alt="LogoGlow v2.3.0 — Sleep Light 2.0"></a> |
 
-| Lock Light | Breathe | Music 4.0 |
+### Scheduled and event lighting
+
+| Night Mode | Welcome Light 2.0 | Lock Light |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/lock-light.webp"><img src="docs/screenshots/v2.2.7/lock-light.webp" width="230" alt="LogoGlow v2.2.7 - Lock Light"></a> | <a href="docs/screenshots/v2.2.7/breathe.webp"><img src="docs/screenshots/v2.2.7/breathe.webp" width="230" alt="LogoGlow v2.2.7 - Breathe"></a> | <a href="docs/screenshots/v2.2.7/music.webp"><img src="docs/screenshots/v2.2.7/music.webp" width="230" alt="LogoGlow v2.2.7 - Music 4.0"></a> |
+| <a href="docs/screenshots/v2.3.0/night-mode.png"><img src="docs/screenshots/v2.3.0/night-mode.png" width="230" alt="LogoGlow v2.3.0 — Night Mode"></a> | <a href="docs/screenshots/v2.3.0/welcome-light.png"><img src="docs/screenshots/v2.3.0/welcome-light.png" width="230" alt="LogoGlow v2.3.0 — Welcome Light 2.0"></a> | <a href="docs/screenshots/v2.3.0/lock-light.png"><img src="docs/screenshots/v2.3.0/lock-light.png" width="230" alt="LogoGlow v2.3.0 — Lock Light"></a> |
 
-### Pattern, Morse Code and timers
+### Breathing and audio effects
 
-Customize timing and brightness, preview waveforms, save presets, and configure messages or timed sessions.
-
-| Pattern editor | Morse Code | Focus |
+| Breathe 2.0 | Heartbeat 2.0 | Music 5.0 — FFT spectrum |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/pattern.webp"><img src="docs/screenshots/v2.2.7/pattern.webp" width="230" alt="LogoGlow v2.2.7 - Pattern editor"></a> | <a href="docs/screenshots/v2.2.7/morse-code.webp"><img src="docs/screenshots/v2.2.7/morse-code.webp" width="230" alt="LogoGlow v2.2.7 - Morse Code"></a> | <a href="docs/screenshots/v2.2.7/focus.webp"><img src="docs/screenshots/v2.2.7/focus.webp" width="230" alt="LogoGlow v2.2.7 - Focus"></a> |
+| <a href="docs/screenshots/v2.3.0/breathe.png"><img src="docs/screenshots/v2.3.0/breathe.png" width="230" alt="LogoGlow v2.3.0 — Breathe 2.0"></a> | <a href="docs/screenshots/v2.3.0/heartbeat.png"><img src="docs/screenshots/v2.3.0/heartbeat.png" width="230" alt="LogoGlow v2.3.0 — Heartbeat 2.0"></a> | <a href="docs/screenshots/v2.3.0/music.png"><img src="docs/screenshots/v2.3.0/music.png" width="230" alt="LogoGlow v2.3.0 — Music 5.0 — FFT spectrum"></a> |
 
-| Notifications | Countdown |
-| :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/notifications.webp"><img src="docs/screenshots/v2.2.7/notifications.webp" width="230" alt="LogoGlow v2.2.7 - Notifications"></a> | <a href="docs/screenshots/v2.2.7/countdown.webp"><img src="docs/screenshots/v2.2.7/countdown.webp" width="230" alt="LogoGlow v2.2.7 - Countdown"></a> |
+### Microphone, patterns and Morse Code
+
+| Mic 2.0 | Pattern — waveform editor | Morse Code |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/v2.3.0/mic.png"><img src="docs/screenshots/v2.3.0/mic.png" width="230" alt="LogoGlow v2.3.0 — Mic 2.0"></a> | <a href="docs/screenshots/v2.3.0/pattern.png"><img src="docs/screenshots/v2.3.0/pattern.png" width="230" alt="LogoGlow v2.3.0 — Pattern — waveform editor"></a> | <a href="docs/screenshots/v2.3.0/morse-code.png"><img src="docs/screenshots/v2.3.0/morse-code.png" width="230" alt="LogoGlow v2.3.0 — Morse Code"></a> |
+
+### Timers and notifications
+
+| Focus 2.0 — Pomodoro option | Countdown 2.0 — timer presets | Notifications (unchanged) |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/v2.3.0/focus.png"><img src="docs/screenshots/v2.3.0/focus.png" width="230" alt="LogoGlow v2.3.0 — Focus 2.0 — Pomodoro option"></a> | <a href="docs/screenshots/v2.3.0/countdown.png"><img src="docs/screenshots/v2.3.0/countdown.png" width="230" alt="LogoGlow v2.3.0 — Countdown 2.0 — timer presets"></a> | <a href="docs/screenshots/v2.3.0/notifications.png"><img src="docs/screenshots/v2.3.0/notifications.png" width="230" alt="LogoGlow v2.3.0 — Notifications (unchanged)"></a> |
 
 ### Updates and Mode Guide
 
-Check for stable releases manually, open the release page to download an installer, or search the read-only guide for instructions on any function.
-
-| Updates | Searchable Mode Guide |
+| Manual Updates | Searchable Mode Guide |
 | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/updates.webp"><img src="docs/screenshots/v2.2.7/updates.webp" width="230" alt="LogoGlow v2.2.7 - Updates"></a> | <a href="docs/screenshots/v2.2.7/mode-guide.webp"><img src="docs/screenshots/v2.2.7/mode-guide.webp" width="230" alt="LogoGlow v2.2.7 - Searchable Mode Guide"></a> |
+| <a href="docs/screenshots/v2.3.0/updates.png"><img src="docs/screenshots/v2.3.0/updates.png" width="230" alt="LogoGlow v2.3.0 — Manual Updates"></a> | <a href="docs/screenshots/v2.3.0/mode-guide.png"><img src="docs/screenshots/v2.3.0/mode-guide.png" width="230" alt="LogoGlow v2.3.0 — Searchable Mode Guide"></a> |
 
-The older v1.1.3 screenshots are preserved in `docs/screenshots/` for historical reference; they are not used in this gallery.
+Previous screenshots remain in `docs/screenshots/` and [`docs/screenshots/v2.2.7/`](docs/screenshots/v2.2.7/) for historical reference. The v2.3.0 upload contains two identical Compact customization captures; only one is displayed. The Full menu customization editor is documented in the personalization section below, but no new dedicated screenshot of it was supplied.
+
 
 ## Personalize your menu
 
@@ -131,11 +169,11 @@ The checker prefers the small [release information file](https://github.com/Jarv
 
 Build and test on a compatible Mac, then run `bash package.sh && open dist`. Attach **all three** generated files to the same GitHub release:
 
-- `LogoGlow-2.2.7-arm64.dmg` — Apple Silicon installer.
-- `LogoGlow-2.2.7-arm64.dmg.sha256` — checksum.
+- `LogoGlow-2.3.0-arm64.dmg` — Apple Silicon installer.
+- `LogoGlow-2.3.0-arm64.dmg.sha256` — checksum.
 - `LogoGlow-update.json` — version, installer information and in-app release notes. Keep this filename unchanged.
 
-Edit `release-notes.md` before packaging. Use the matching tag `v2.2.7`, publish as a regular release only after testing, and select **Set as latest release**. The manifest describes the intended installer; it is not a cryptographic signature or independent proof of upload. The repository address is already configured for the default build. GitHub CLI is not needed.
+Edit `release-notes.md` before packaging. Use the matching tag `v2.3.0`, publish as a regular release only after testing, and select **Set as latest release**. The manifest describes the intended installer; it is not a cryptographic signature or independent proof of upload. The repository address is already configured for the default build. GitHub CLI is not needed.
 
 ## Detailed documentation
 
@@ -232,9 +270,9 @@ The sections below retain the detailed build instructions, feature behavior, pri
 - **Countdown:** choose duration (1 second–23 hours 59 minutes 59 seconds, using hours/minutes/seconds) and completion pattern in its editor, then start. Dims as time passes, plays a 12-second completion animation, then returns to a dim idle level. No timer starts just by toggling the mode.
 - No Network Activity, Thermal Light, Camera Light, Disk Activity, Smart, or Automatic user-facing modes were added. Existing CPU Performance and closed-lid thermal safeguards are retained.
 
-### Music 4.0
+### Music 5.0
 
-In the Music editor: five response styles, full spectrum/bass/midrange/treble selection, sensitivity and separate band gains (0–2×), an estimated BPM display, beat synchronization switch, positive delay compensation (0–500 ms), three-band live meters and named audio presets. These are approximate band envelopes, not a full FFT spectrum. Beat estimation is heuristic; delay can only add latency, not predict future audio. Silence behavior offers Steady, Dim and near-off (minimum supported PWM, not a hardware power-off so capture can continue). Audio stays local and is not recorded. Core Audio permission and LED responsiveness still require device testing.
+In the Music editor: five response styles, full spectrum/bass/midrange/treble selection, sensitivity and separate band gains (0–2×), an estimated BPM display, beat synchronization switch, positive delay compensation (0–500 ms), three-band live meters and named audio presets. The three band meters are approximate envelopes; Music 5.0 also adds a 512-point FFT and 16-band live graph. Beat estimation is heuristic; delay can only add latency, not predict future audio. Silence behavior offers Steady, Dim and near-off (minimum supported PWM, not a hardware power-off so capture can continue). Audio stays local and is not recorded. Core Audio permission and LED responsiveness still require device testing.
 
 ### New pattern selector options
 
@@ -247,7 +285,7 @@ In the Music editor: five response styles, full spectrum/bass/midrange/treble se
 | Slow Fade | Bright to dim, then starts a new cycle |
 | Twin Wave | Two waves of different brightness |
 
-All are available in Pattern, Notifications, Welcome, Lock and Countdown selectors. Seven earlier editable patterns are retained. Steady is additionally available for notification/one-shot selectors.
+These original patterns remain available in Pattern, Notifications, Welcome, Lock and Countdown. The twelve v2.3.0 additions are available in Pattern, Charging, Welcome, Lock and Countdown; Notifications retains its original choices (including Steady).
 
 ### Personalization
 
@@ -312,7 +350,7 @@ The script signs the helper, app and DMG, submits the DMG, staples and validates
 - Launch at Login now checks the installed application location, refreshes macOS registration status while the panel is visible and on activation, and distinguishes approval pending from a failed registration.
 - Pending approvals and registration errors appear next to the login switch, with an Open Login Items button. A pending item is shown as switched on with an approval notice; it will not launch until macOS approves it.
 - Install the DMG copy into `/Applications` or `~/Applications`, eject the DMG, quit older copies, and open the installed app before managing the switch. If macOS refuses registration, use System Settings > General > Login Items & Extensions > Open at Login to add the installed application manually if permitted. No automatic fallback or security bypass is installed.
-- Ad-hoc signing remains unchanged; login registration for a downloaded copy is subject to macOS approval and must be tested on a Mac. The screenshots at that time showed v1.1.3; the current gallery shows v2.2.7.
+- Ad-hoc signing remains unchanged; login registration for a downloaded copy is subject to macOS approval and must be tested on a Mac. The screenshots at that time showed v1.1.3; the current gallery shows v2.3.0.
 
 ## What's new in 1.1.3
 
@@ -343,7 +381,7 @@ The script signs the helper, app and DMG, submits the DMG, staples and validates
 ## Build and install on your Mac
 
 1. Quit previous LogoGlow and any other logo utility. Select Automatic first if the old app is holding a fade. Avoid running two controllers together.
-2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v2.2.7` folder onto Terminal, then press Return.
+2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v2.3.0` folder onto Terminal, then press Return.
 3. Install Apple command-line tools if not already installed: `xcode-select --install`.
 4. Build and open:
 
@@ -355,7 +393,7 @@ For a drag-and-drop DMG instead:
 
 ```sh
 bash package.sh
-open dist/LogoGlow-2.2.7-$(uname -m).dmg
+open dist/LogoGlow-2.3.0-$(uname -m).dmg
 ```
 
 Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 14.2 as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.
@@ -372,19 +410,19 @@ Click **?** for the read-only Mode Guide: every mode has an expandable descripti
 | --- | --- |
 | Steady | Adjustable logo brightness using an independent mapping and fade level; optionally follows the built-in display. |
 | Off | Persistent manual off; stays off after quitting. |
-| Breathe | Default 5-second cycle; adjustable 3–10 seconds; nonzero trough. |
-| Battery | Brightness follows remaining battery charge. |
-| Mic | Room sound envelope; requires microphone access. |
+| Breathe | Adjustable inhale/hold/exhale; nonzero trough. |
+| Battery | Adjustable three-point brightness curve. |
+| Mic | Noise-gated room sound envelope with adjustable sensitivity and response; microphone access required. |
 | Music | System audio with Adaptive, Bass, Rhythm, Ambient and Drop response styles; adjustable strength and brightness ceiling. |
 | Morse Code | Converts editable text into dots and dashes; adjustable dot length, repeating or one-shot playback. |
-| Charging | Breathes while charging, steady on AC when not charging, dim when unplugged. |
+| Charging | Charging and fully-charged patterns; steady when paused, dim when unplugged. |
 | Performance | Total CPU utilization from Mach counters; not GPU utilization. |
-| Heartbeat | Soft double-pulse curve. |
-| Pattern | Thirteen patterns: Breathe, Heartbeat, Wave, Double pulse, Single pulse, Slow rise, Beacon, Lighthouse, Echo, Candlelight, Ripple, Slow Fade and Twin Wave. Set cycle duration, minimum of peak and peak of the main brightness ceiling. |
+| Heartbeat | Custom BPM, intensity and rhythm. |
+| Pattern | Twenty-five animated patterns including the twelve v2.3.0 additions. Set cycle duration, minimum of peak and peak of the main brightness ceiling. |
 | Focus | 1–120 minute timer; dims over the session and softly pulses briefly on completion. |
 | Progress | Explicit local integration reports progress 0–1; dim while waiting. |
 | Meeting | Explicit local integration reports meeting state; dim while waiting. |
-| Notifications | Thirteen patterns plus Steady; 2–20 second alert duration; explicit local integration, no Notification Center monitoring. |
+| Notifications | Twenty-five patterns plus Steady; 2–20 second alert duration; explicit local integration, no Notification Center monitoring. |
 | Countdown | 1 second to 23 hours 59 minutes 59 seconds; dims during countdown and plays a selected completion effect. |
 
 All animations are approximations using hardware fades. The live preview reflects the fade factor, not calibrated physical luminance; no percentage is displayed on the preview. Ambient safety limits, protected system states, zero screen brightness, or true sleep can override logo brightness. There is no RGB hardware control. Fast beat or pattern timing can lag due to hardware latency; no rapid strobe is included.
@@ -407,7 +445,7 @@ If brightness still follows the screen, use App Settings > Copy diagnostics. Kee
 ## Lit with Lid Closed and Sleep Light
 
 - **Lit with Lid Closed:** maintain selected steady brightness. Toggle on with the lid open; the app prepares itself on AC or battery. No additional power switch or Start session button.
-- **Sleep Light:** gentle five-second breathing; takes priority if both switches are on. It uses the same automatic power policy.
+- **Sleep Light:** adjustable breathing speed and brightness (maximum 45%); takes priority if both switches are on. It uses the same automatic power policy.
 - **First upgrade:** previous lid preferences are reset to Off once, because earlier versions did not automatically override lid sleep. Enable the desired switch again. New preferences are saved and can prepare automatically on later launches if eligible.
 - **External display:** no special helper is needed if macOS already keeps the Mac awake in closed-display mode. Both power sources are accepted; normal macOS display/sleep restrictions still apply.
 - **Standalone (experimental):** select Steady or an effect, enable the lid switch, and wait for **Ready** with the lid open. Lock manually if needed, then close the lid on a desk. The helper automatically prepares for the next closure after reopening, if still enabled and eligible. Turning both lid switches off or switching to master Off ends the helper. Connecting or disconnecting the charger alone does not end it. It requires a known power source, at least 20% battery, and a safe thermal state. A session lasts up to 30 minutes from preparation, not closure. After timeout or failure while open, toggle lid lighting off and on to retry; there is no indefinite lease renewal. Battery use drains more power because the Mac remains awake.

@@ -6,15 +6,50 @@
 <p align="center">原生 macOS 菜单栏灯光控制工具，提供可自订的灯光效果、音频感应及手动亮度控制。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>简体中文</strong></p>
 <p align="center"><a href="https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest">下载</a> · <a href="#functions">功能</a> · <a href="#gallery">画面截图</a> · <a href="#personalize">个人化</a> · <a href="#updates">更新</a> · <a href="#troubleshooting">故障排除</a></p>
-<p align="center"><strong>v2.2.7</strong> · macOS 14.2+ · Apple Silicon／相容的发光标志硬件 · 免费，无订阅</p>
+<p align="center"><strong>v2.3.0</strong> · macOS 14.2+ · Apple Silicon／相容的发光标志硬件 · 免费，无订阅</p>
 
-> **候选发行版本：** LogoGlow 使用未公开的 CoreBrightness 与上盖控制介面。截图为实际 v2.2.7 介面，并不代表所有实体灯光模式都能在每部 Mac 上运作。音乐权限、LED 行为、无外接屏幕的合盖操作及 DMG 安装仍需硬件验证。LogoGlow 为独立专案，与 Apple 或 Backglow 无隶属关系。
+> **候选发行版本：** LogoGlow 使用未公开的 CoreBrightness 与上盖控制介面。截图为实际 v2.3.0 界面，并不代表所有实体灯光模式都能在每部 Mac 上运作。音乐权限、LED 行为、无外接屏幕的合盖操作及 DMG 安装仍需硬件验证。LogoGlow 为独立专案，与 Apple 或 Backglow 无隶属关系。
+
+## v2.3.0 新功能
+
+新增 12 种动画图案：极光（Aurora）、萤火虫（Firefly）、彗星（Comet）、海浪（Ocean）、三重脉冲（Triple Beat）、禅意（Zen）、阶梯（Staircase）、余晖（Afterglow）、雨滴（Raindrop）、余烬（Ember）、钟摆（Pendulum）及瀑流（Cascade）。共有 25 种动画图案，适用时另有恒亮选项。
+
+| 图案 | 效果 |
+| --- | --- |
+| Aurora | 极光：柔和交叠的波浪 |
+| Firefly | 萤火虫：短促的亮光 |
+| Comet | 彗星：明亮脉冲与渐弱尾光 |
+| Ocean | 海浪：有节奏的起伏 |
+| Triple Beat | 三重脉冲：三次脉冲后停顿 |
+| Zen | 禅意：缓慢柔和的呼吸 |
+| Staircase | 阶梯：逐级增加亮度 |
+| Afterglow | 余晖：快速亮起后缓慢淡出 |
+| Raindrop | 雨滴：重复柔和脉冲 |
+| Ember | 余烬：细微闪烁光芒 |
+| Pendulum | 钟摆：对称三角波周期 |
+| Cascade | 瀑流：逐次减弱的脉冲 |
+
+| 功能 | 新设置 |
+| --- | --- |
+| Music 5.0 | 512 点 FFT、16 频带实时频谱、以频谱变化辅助节拍检测。 |
+| 麦克风 2.0 | 噪声门限、灵敏度及响应时间。 |
+| 心跳 2.0 | BPM、脉冲强度、单／双／三重节奏。 |
+| 呼吸 2.0 | 吸气、屏息、呼气时间。 |
+| 电池 2.0 | 自定义电量 0%、50%、100% 的亮度及插值曲线。 |
+| 充电 2.0 | 充电中与充电完成的不同图案，暂停充电时恒亮。 |
+| 睡眠灯 2.0 | 自定义亮度及呼吸周期，维持既有安全限制。 |
+| 专注 2.0 | 单次计时或番茄钟专注、短休息及长休息时段。 |
+| 倒数计时 2.0 | 暂停、继续、重新开始及具名计时器预设。 |
+| 迎宾灯 2.0 | 分别设置启动、解锁及开盖图案，共用持续时间。 |
+
+使用主菜单的滑块图标打开设置。新设置会自动保存并包含于偏好备份。新版本仍须在 Mac 上验证实体 LED 响应及音频权限。下方截图展示 v2.3.0 的实际界面。
+
 
 ## 安装
 
 ### 使用 DMG 安装
 
-1. 前往 [**Releases 发行页面**](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases)，如已发布，下载 `LogoGlow-2.2.7-arm64.dmg`。
+1. 前往 [**Releases 发行页面**](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases)，如已发布，下载 `LogoGlow-2.3.0-arm64.dmg`。
 2. 先结束旧版 LogoGlow，再开启磁碟映像文件，将 LogoGlow 拖动至「应用程序」文件夹。
 3. 启动 LogoGlow，点选菜单栏中的实心灯泡图标。
 4. 开启主电源开关并选择灯光模式。按 **?** 开启内建模式指南。
@@ -31,15 +66,15 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 | --- | --- | --- |
 | 基本 | **恒亮／关闭（Steady / Off）** | 保持固定亮度或持续关闭标志灯光。 |
 | 基本 | **跟随屏幕亮度** | 同步内建屏幕亮度，包括 F1/F2 亮度键；关闭后恢复手动控制。 |
-| 基本 | **电池** | 随电量下降而降低亮度。 |
-| 基本 | **充电** | 充电时呼吸闪动；接上电源但未充电时恒亮；拔除电源时变暗。 |
+| 基本 | **电池** | 自定义三点电量与亮度曲线。 |
+| 基本 | **充电** | 充电中及充电完成图案可分别设置；暂停充电恒亮，拔除电源时变暗。 |
 | 合盖灯光 | **合盖亮灯** | Mac 合盖且维持唤醒时保持恒亮，支援电源或电池，受安全限制。实验性功能。 |
 | 合盖灯光 | **睡眠灯** | 合盖但仍唤醒时柔和呼吸。实验性功能，并非真正睡眠中的灯光。 |
-| 效果 | **呼吸** | 预设五秒平滑明暗循环。 |
-| 效果 | **心跳** | 柔和双脉冲效果。 |
+| 效果 | **呼吸** | 可调吸气、屏息及呼气时间。 |
+| 效果 | **心跳** | 自定义 BPM、强度及节奏。 |
 | 效果 | **音乐** | 随系统音频、节拍、渐强及高潮反应；五种响应风格、频段增益、估算 BPM、延迟、静音行为及音频预设。 |
 | 效果 | **麦克风** | 依环境声音反应，需麦克风权限。 |
-| 效果 | **图案** | 十三种可编辑波形、时间与亮度设定、具名预设和 JSON 导入／导出。 |
+| 效果 | **图案** | 25 种动画波形、时间与亮度设定、具名预设和 JSON 导入／导出。 |
 | 摩尔斯电码 | **摩尔斯电码播放器** | 输入消息，按播放／停止，或选择重复播放；可从滑块图标调整时间。 |
 | 灯光选项 | **夜间模式** | 依时段限制最高亮度，保留目前效果。 |
 | 灯光选项 | **迎宾灯** | 启动、解锁或开盖时播放短暂可自订动画。 |
@@ -57,57 +92,58 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 
 ## 画面截图
 
-以下 19 张原始截图为 LogoGlow **v2.2.7** 在 macOS 深色外观下的介面。点选任一图片可开启原始完整分辨率图片。主菜单使用不同滚动位置展示所有区域。截图仅为介面参考，并非硬件相容性测试。
+以下 23 张不重复的原始截图展示 LogoGlow **v2.3.0** 在 macOS 深色外观下的界面。点击缩略图可打开原始 844 × 1544 PNG 图片。完整菜单以三个滚动位置呈现。各语言版本共用英文界面截图，并附上本地化说明。截图仅供界面参考，不代表实体 LED 效果或硬件兼容性测试。
 
 ### 主菜单 — 完整模式
 
-浏览功能时，主标题、版面切换器及动画 Apple 标志预览保持可见，亮度滑块无灰色刻度点。
-
-| 完整模式 — 亮度与合盖灯光 | 完整模式 — 灯光选项与效果 | 完整模式 — 摩尔斯电码与活动 |
+| 亮度与合盖灯光 | 灯光选项与效果 | 摩尔斯电码与活动 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/full-essentials.webp"><img src="docs/screenshots/v2.2.7/full-essentials.webp" width="230" alt="LogoGlow v2.2.7 — 完整模式 — 亮度与合盖灯光"></a> | <a href="docs/screenshots/v2.2.7/full-effects.webp"><img src="docs/screenshots/v2.2.7/full-effects.webp" width="230" alt="LogoGlow v2.2.7 — 完整模式 — 灯光选项与效果"></a> | <a href="docs/screenshots/v2.2.7/full-activity.webp"><img src="docs/screenshots/v2.2.7/full-activity.webp" width="230" alt="LogoGlow v2.2.7 — 完整模式 — 摩尔斯电码与活动"></a> |
+| <a href="docs/screenshots/v2.3.0/full-essentials.png"><img src="docs/screenshots/v2.3.0/full-essentials.png" width="230" alt="LogoGlow v2.3.0 — 亮度与合盖灯光"></a> | <a href="docs/screenshots/v2.3.0/full-effects.png"><img src="docs/screenshots/v2.3.0/full-effects.png" width="230" alt="LogoGlow v2.3.0 — 灯光选项与效果"></a> | <a href="docs/screenshots/v2.3.0/full-activity.png"><img src="docs/screenshots/v2.3.0/full-activity.png" width="230" alt="LogoGlow v2.3.0 — 摩尔斯电码与活动"></a> |
 
-### 主菜单 — 精简与个人化
+### 精简菜单与个性化
 
-精简模式与完整模式使用相同设计与间距，最多六项自选功能。两者可分别保存排序与可见性。
-
-| 精简模式 | 自订精简菜单 | 自订主菜单 |
+| 精简模式 | 自定义精简菜单 | 应用设置 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/compact-menu.webp"><img src="docs/screenshots/v2.2.7/compact-menu.webp" width="230" alt="LogoGlow v2.2.7 — 精简模式"></a> | <a href="docs/screenshots/v2.2.7/customize-compact-menu.webp"><img src="docs/screenshots/v2.2.7/customize-compact-menu.webp" width="230" alt="LogoGlow v2.2.7 — 自订精简菜单"></a> | <a href="docs/screenshots/v2.2.7/customize-main-menu.webp"><img src="docs/screenshots/v2.2.7/customize-main-menu.webp" width="230" alt="LogoGlow v2.2.7 — 自订主菜单"></a> |
+| <a href="docs/screenshots/v2.3.0/compact-menu.png"><img src="docs/screenshots/v2.3.0/compact-menu.png" width="230" alt="LogoGlow v2.3.0 — 精简模式"></a> | <a href="docs/screenshots/v2.3.0/customize-compact-menu.png"><img src="docs/screenshots/v2.3.0/customize-compact-menu.png" width="230" alt="LogoGlow v2.3.0 — 自定义精简菜单"></a> | <a href="docs/screenshots/v2.3.0/app-settings.png"><img src="docs/screenshots/v2.3.0/app-settings.png" width="230" alt="LogoGlow v2.3.0 — 应用设置"></a> |
 
-### 合盖灯光及计划效果
+### 电源与合盖灯光
 
-各自编辑睡眠灯、夜间模式、迎宾灯及锁定灯；睡眠灯仍受合盖安全限制。
-
-| 睡眠灯 | 夜间模式 | 迎宾灯 |
+| 电池 2.0 — 亮度曲线 | 充电 2.0 — 独立效果 | 睡眠灯 2.0 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/sleep-light.webp"><img src="docs/screenshots/v2.2.7/sleep-light.webp" width="230" alt="LogoGlow v2.2.7 — 睡眠灯"></a> | <a href="docs/screenshots/v2.2.7/night-mode.webp"><img src="docs/screenshots/v2.2.7/night-mode.webp" width="230" alt="LogoGlow v2.2.7 — 夜间模式"></a> | <a href="docs/screenshots/v2.2.7/welcome-light.webp"><img src="docs/screenshots/v2.2.7/welcome-light.webp" width="230" alt="LogoGlow v2.2.7 — 迎宾灯"></a> |
+| <a href="docs/screenshots/v2.3.0/battery.png"><img src="docs/screenshots/v2.3.0/battery.png" width="230" alt="LogoGlow v2.3.0 — 电池 2.0 — 亮度曲线"></a> | <a href="docs/screenshots/v2.3.0/charging.png"><img src="docs/screenshots/v2.3.0/charging.png" width="230" alt="LogoGlow v2.3.0 — 充电 2.0 — 独立效果"></a> | <a href="docs/screenshots/v2.3.0/sleep-light.png"><img src="docs/screenshots/v2.3.0/sleep-light.png" width="230" alt="LogoGlow v2.3.0 — 睡眠灯 2.0"></a> |
 
-| 锁定灯 | 呼吸 | Music 4.0 音乐 |
+### 计划与事件灯光
+
+| 夜间模式 | 迎宾灯 2.0 | 锁定灯 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/lock-light.webp"><img src="docs/screenshots/v2.2.7/lock-light.webp" width="230" alt="LogoGlow v2.2.7 — 锁定灯"></a> | <a href="docs/screenshots/v2.2.7/breathe.webp"><img src="docs/screenshots/v2.2.7/breathe.webp" width="230" alt="LogoGlow v2.2.7 — 呼吸"></a> | <a href="docs/screenshots/v2.2.7/music.webp"><img src="docs/screenshots/v2.2.7/music.webp" width="230" alt="LogoGlow v2.2.7 — Music 4.0 音乐"></a> |
+| <a href="docs/screenshots/v2.3.0/night-mode.png"><img src="docs/screenshots/v2.3.0/night-mode.png" width="230" alt="LogoGlow v2.3.0 — 夜间模式"></a> | <a href="docs/screenshots/v2.3.0/welcome-light.png"><img src="docs/screenshots/v2.3.0/welcome-light.png" width="230" alt="LogoGlow v2.3.0 — 迎宾灯 2.0"></a> | <a href="docs/screenshots/v2.3.0/lock-light.png"><img src="docs/screenshots/v2.3.0/lock-light.png" width="230" alt="LogoGlow v2.3.0 — 锁定灯"></a> |
 
-### 图案、摩尔斯电码及计时器
+### 呼吸与音频效果
 
-自订时间与亮度、预览波形、保存预设，并设定消息及计时会话。
-
-| 图案编辑器 | 摩尔斯电码 | 专注 |
+| 呼吸 2.0 | 心跳 2.0 | Music 5.0 — FFT 频谱 |
 | :---: | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/pattern.webp"><img src="docs/screenshots/v2.2.7/pattern.webp" width="230" alt="LogoGlow v2.2.7 — 图案编辑器"></a> | <a href="docs/screenshots/v2.2.7/morse-code.webp"><img src="docs/screenshots/v2.2.7/morse-code.webp" width="230" alt="LogoGlow v2.2.7 — 摩尔斯电码"></a> | <a href="docs/screenshots/v2.2.7/focus.webp"><img src="docs/screenshots/v2.2.7/focus.webp" width="230" alt="LogoGlow v2.2.7 — 专注"></a> |
+| <a href="docs/screenshots/v2.3.0/breathe.png"><img src="docs/screenshots/v2.3.0/breathe.png" width="230" alt="LogoGlow v2.3.0 — 呼吸 2.0"></a> | <a href="docs/screenshots/v2.3.0/heartbeat.png"><img src="docs/screenshots/v2.3.0/heartbeat.png" width="230" alt="LogoGlow v2.3.0 — 心跳 2.0"></a> | <a href="docs/screenshots/v2.3.0/music.png"><img src="docs/screenshots/v2.3.0/music.png" width="230" alt="LogoGlow v2.3.0 — Music 5.0 — FFT 频谱"></a> |
 
-| 通知 | 倒数计时 |
+### 麦克风、图案与摩尔斯电码
+
+| 麦克风 2.0 | 图案 — 波形编辑器 | 摩尔斯电码 |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/v2.3.0/mic.png"><img src="docs/screenshots/v2.3.0/mic.png" width="230" alt="LogoGlow v2.3.0 — 麦克风 2.0"></a> | <a href="docs/screenshots/v2.3.0/pattern.png"><img src="docs/screenshots/v2.3.0/pattern.png" width="230" alt="LogoGlow v2.3.0 — 图案 — 波形编辑器"></a> | <a href="docs/screenshots/v2.3.0/morse-code.png"><img src="docs/screenshots/v2.3.0/morse-code.png" width="230" alt="LogoGlow v2.3.0 — 摩尔斯电码"></a> |
+
+### 计时器与通知
+
+| 专注 2.0 — 番茄钟选项 | 倒计时 2.0 — 计时器预设 | 通知（维持原有功能） |
+| :---: | :---: | :---: |
+| <a href="docs/screenshots/v2.3.0/focus.png"><img src="docs/screenshots/v2.3.0/focus.png" width="230" alt="LogoGlow v2.3.0 — 专注 2.0 — 番茄钟选项"></a> | <a href="docs/screenshots/v2.3.0/countdown.png"><img src="docs/screenshots/v2.3.0/countdown.png" width="230" alt="LogoGlow v2.3.0 — 倒计时 2.0 — 计时器预设"></a> | <a href="docs/screenshots/v2.3.0/notifications.png"><img src="docs/screenshots/v2.3.0/notifications.png" width="230" alt="LogoGlow v2.3.0 — 通知（维持原有功能）"></a> |
+
+### 更新与模式指南
+
+| 手动更新 | 可搜索的模式指南 |
 | :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/notifications.webp"><img src="docs/screenshots/v2.2.7/notifications.webp" width="230" alt="LogoGlow v2.2.7 — 通知"></a> | <a href="docs/screenshots/v2.2.7/countdown.webp"><img src="docs/screenshots/v2.2.7/countdown.webp" width="230" alt="LogoGlow v2.2.7 — 倒数计时"></a> |
+| <a href="docs/screenshots/v2.3.0/updates.png"><img src="docs/screenshots/v2.3.0/updates.png" width="230" alt="LogoGlow v2.3.0 — 手动更新"></a> | <a href="docs/screenshots/v2.3.0/mode-guide.png"><img src="docs/screenshots/v2.3.0/mode-guide.png" width="230" alt="LogoGlow v2.3.0 — 可搜索的模式指南"></a> |
 
-### 更新及模式指南
+旧版截图保留于 `docs/screenshots/` 及 [`docs/screenshots/v2.2.7/`](docs/screenshots/v2.2.7/)，供历史参考。本次提供的精简菜单自定义截图有两张完全相同，因此仅展示一张。下方个性化章节仍说明完整菜单自定义方式，但本次未提供该页面的新版专属截图。
 
-手动检查稳定发行版本，开启下载页面，或搜寻唯读模式指南。
-
-| 更新 | 可搜寻的模式指南 |
-| :---: | :---: |
-| <a href="docs/screenshots/v2.2.7/updates.webp"><img src="docs/screenshots/v2.2.7/updates.webp" width="230" alt="LogoGlow v2.2.7 — 更新"></a> | <a href="docs/screenshots/v2.2.7/mode-guide.webp"><img src="docs/screenshots/v2.2.7/mode-guide.webp" width="230" alt="LogoGlow v2.2.7 — 可搜寻的模式指南"></a> |
-
-旧版 v1.1.3 截图保留在 `docs/screenshots/` 作为历史参考，不在本图库显示。
 
 <a id="personalize"></a>
 
@@ -136,11 +172,11 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 
 在相容 Mac 构建及测试，执行 `bash package.sh && open dist`，将以下**三个文件**附加到同一个 GitHub Release：
 
-- `LogoGlow-2.2.7-arm64.dmg` — Apple Silicon 安装档。
-- `LogoGlow-2.2.7-arm64.dmg.sha256` — 校验和。
+- `LogoGlow-2.3.0-arm64.dmg` — Apple Silicon 安装档。
+- `LogoGlow-2.3.0-arm64.dmg.sha256` — 校验和。
 - `LogoGlow-update.json` — 版本、安装档信息及应用程序内发行说明；不可更改档名。
 
-打包前编辑 `release-notes.md`。使用相符标签 `v2.2.7`，完成测试后才以正式版本发布，并选择 **Set as latest release**。信息档描述预定的安装档，并非加密签章或已上传的独立证明。预设构建已包含仓库地址，无需 GitHub CLI。
+打包前编辑 `release-notes.md`。使用相符标签 `v2.3.0`，完成测试后才以正式版本发布，并选择 **Set as latest release**。信息档描述预定的安装档，并非加密签章或已上传的独立证明。预设构建已包含仓库地址，无需 GitHub CLI。
 
 ## 详细文件及版本沿革
 
@@ -178,13 +214,13 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 - **倒数计时：** 可设定 1 秒至 23 小时 59 分 59 秒；零值可编辑但不能启动。时间经过时变暗，完成播放 12 秒动画，然后进入微亮闲置。切换模式本身不启动计时器，切换页面不停止计时。
 - 不提供 Network Activity、Thermal Light、Camera Light、Disk Activity、Smart 或 Automatic 使用者模式；保留 CPU 性能及合盖温度防护。
 
-### Music 4.0
+### Music 5.0
 
-音乐编辑器包含 Adaptive、Bass、Rhythm、Ambient、Drop 五种响应风格，全频／低频／中频／高频选择，灵敏度及独立频段增益（0–2×）、估算 BPM、节拍同步开关、正向延迟补偿（0–500 ms）、三频段即时音量及具名音频预设。频段为近似包络，并非完整 FFT 频谱。节拍以启发式方法估算；延迟只能增加等待时间，无法预测未来音频。静音时可选恒亮、变暗或接近关闭（最低支援 PWM，非硬件断电，以便继续撷取）。音频在本机分析，不录音。Core Audio 权限及 LED 反应需装置测试。
+音乐编辑器包含 Adaptive、Bass、Rhythm、Ambient、Drop 五种响应风格，全频／低频／中频／高频选择，灵敏度及独立频段增益（0–2×）、估算 BPM、节拍同步开关、正向延迟补偿（0–500 ms）、三频段即时音量及具名音频预设。三频段读数为近似包络；Music 5.0 另有 512 点 FFT 与 16 频带实时图表。节拍以启发式方法估算；延迟只能增加等待时间，无法预测未来音频。静音时可选恒亮、变暗或接近关闭（最低支援 PWM，非硬件断电，以便继续撷取）。音频在本机分析，不录音。Core Audio 权限及 LED 反应需装置测试。
 
 ### 灯光图案
 
-十三种图案：Breathe（呼吸）、Heartbeat（心跳）、Wave（波浪）、Double pulse（双脉冲）、Single pulse（单脉冲）、Slow rise（缓升）、Beacon（信标）、Lighthouse（灯塔）、Echo（回声）、Candlelight（烛光）、Ripple（涟漪）、Slow Fade（慢速淡出）、Twin Wave（双波浪）。
+原有十三种图案（另加上述 12 种新图案）：Breathe（呼吸）、Heartbeat（心跳）、Wave（波浪）、Double pulse（双脉冲）、Single pulse（单脉冲）、Slow rise（缓升）、Beacon（信标）、Lighthouse（灯塔）、Echo（回声）、Candlelight（烛光）、Ripple（涟漪）、Slow Fade（慢速淡出）、Twin Wave（双波浪）。
 
 | 新图案 | 效果 |
 | --- | --- |
@@ -195,7 +231,7 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 | Slow Fade | 由亮至暗，然后开始新循环 |
 | Twin Wave | 两个不同亮度的波浪 |
 
-这些图案可用于图案、通知、迎宾灯、锁定灯及倒数完成效果；通知或单次效果另有恒亮选项。
+原有图案仍可用于图案、通知、迎宾灯、锁定灯及倒数。v2.3.0 新增的十二种图案可用于图案、充电、迎宾灯、锁定灯及倒数；通知保持原有选项（含恒亮）。
 
 ### 个人化及偏好设定
 
@@ -222,7 +258,7 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 ## 在 Mac 上构建及安装
 
 1. 结束旧版 LogoGlow 及其他标志控制工具。如果旧应用程序仍控制淡入淡出，可先使用其 Automatic 模式。避免同时运行两个控制器。
-2. 解压缩 ZIP，在终端输入 `cd `，把 `LogoGlow-v2.2.7` 文件夹拖进终端，再按 Return。
+2. 解压缩 ZIP，在终端输入 `cd `，把 `LogoGlow-v2.3.0` 文件夹拖进终端，再按 Return。
 3. 如未安装 Apple 命令行工具，执行 `xcode-select --install`。
 4. 构建并开启：
 
@@ -234,7 +270,7 @@ bash build.sh && open build/LogoGlow.app
 
 ```sh
 bash package.sh
-open dist/LogoGlow-2.2.7-$(uname -m).dmg
+open dist/LogoGlow-2.3.0-$(uname -m).dmg
 ```
 
 结束旧版后拖动至应用程序文件夹取代。依 Mac 架构原生构建，采用本机 ad-hoc 签署，非 Developer ID 签署或公证。ZIP 不包含实际 macOS 执行档或 DMG。请勿停用 Gatekeeper 或 SIP。最低部署版本为 macOS 14.2，实体效果需要相容硬件与私有 API。如编译失败，保留完整终端输出。
@@ -272,7 +308,7 @@ bash notarize.sh
 | --- | --- |
 | 恒亮 | 使用独立映射与淡入淡出系数调整亮度，可同步内建显示器。 |
 | 关闭 | 持续手动关闭，结束程式后仍保持关闭。 |
-| 呼吸 | 预设五秒循环，可调 3–10 秒，最低亮度非零。 |
+| 呼吸 | 可调吸气、屏息及呼气时间，最低亮度非零。 |
 | 电池 | 亮度随剩余电量。 |
 | 麦克风 | 环境声音包络，需麦克风权限。 |
 | 音乐 | 系统音频五种响应风格，可调强度及亮度上限。 |
@@ -280,11 +316,11 @@ bash notarize.sh
 | 充电 | 充电时呼吸，接上电源但未充电时恒亮，拔除电源时变暗。 |
 | 性能 | 由 Mach 计数器取得整体 CPU 使用率，不是 GPU。 |
 | 心跳 | 柔和双脉冲曲线。 |
-| 图案 | 十三种图案；设定周期、最低亮度占峰值比例、峰值占主亮度上限比例。 |
+| 图案 | 25 种动画图案；设定周期、最低亮度占峰值比例、峰值占主亮度上限比例。 |
 | 专注 | 1–120 分钟，时间经过时变暗，完成时短暂柔和脉冲。 |
 | 进度 | 明确的本机整合回报 0–1 进度，等待时微亮。 |
 | 会议 | 明确的本机整合回报会议状态，等待时微亮。 |
-| 通知 | 十三种图案加恒亮，2–20 秒提醒时间；不监控通知中心。 |
+| 通知 | 25 种动画图案加恒亮，2–20 秒提醒时间；不监控通知中心。 |
 | 倒数 | 1 秒至 23 小时 59 分 59 秒，倒数时变暗，完成播放指定效果。 |
 
 所有动画都是硬件淡入淡出的近似效果。即时预览反映淡入淡出系数，而非校准的实体亮度。环境安全限制、受保护系统状态、屏幕零亮度或真正睡眠可覆盖标志亮度。没有 RGB 硬件控制；快速节拍可能因硬件延迟落后，不含快速频闪。
@@ -307,7 +343,7 @@ bash notarize.sh
 ## 合盖亮灯及睡眠灯
 
 - **合盖亮灯：** 维持选定恒亮亮度。开盖时开启，程式在电源或电池下自动准备，不需额外电源开关或启动会话按钮。
-- **睡眠灯：** 柔和五秒呼吸；两者皆开启时优先使用睡眠灯，采相同电源政策。
+- **睡眠灯：** 可调呼吸周期及亮度（最高 45%）；两者皆开启时优先使用睡眠灯，采相同电源政策。
 - **首次升级：** 旧合盖偏好会重设为关闭一次，因早期版本不会自动覆盖合盖睡眠。重新开启所需开关；新偏好会保存，之后符合条件时可自动准备。
 - **外接显示器：** 若 macOS 已在合盖显示模式维持唤醒，不需要特殊辅助程式。接受两种电源来源，仍受正常显示及睡眠限制。
 - **无外接屏幕（实验性）：** 选择恒亮或效果，开启合盖开关，在上盖开启时等待 **Ready（就绪）**。如有需要手动锁定，再于桌面合盖。重新开盖后，如仍启用且符合条件，辅助程式为下一次合盖自动准备。关闭两个合盖开关或主电源即结束辅助程式。仅接上／拔除充电器不会结束。需已知电源来源、至少 20% 电量及安全温度状态。每次会话自准备起最多 30 分钟（不是自合盖起）。逾时或开盖时失败，须关闭再开启合盖灯光重试；不会无限续期。维持唤醒会消耗更多电量。

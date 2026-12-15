@@ -14,6 +14,8 @@ func quantizedSliderValue(_ value: Double, in range: ClosedRange<Double>, step: 
 }
 enum PatternKind: String, Codable, CaseIterable, Identifiable {
     case breathe = "Breathe", heartbeat = "Heartbeat", wave = "Wave", doublePulse = "Double pulse", singlePulse = "Single pulse", ramp = "Slow rise", beacon = "Beacon", steady = "Steady", lighthouse = "Lighthouse", echo = "Echo", candlelight = "Candlelight", ripple = "Ripple", slowFade = "Slow Fade", twinWave = "Twin Wave"
+    case aurora = "Aurora", firefly = "Firefly", comet = "Comet", ocean = "Ocean", tripleBeat = "Triple Beat", zen = "Zen", staircase = "Staircase", afterglow = "Afterglow", raindrop = "Raindrop", ember = "Ember", pendulum = "Pendulum", cascade = "Cascade"
+    static let notificationChoices: [PatternKind] = [.breathe,.heartbeat,.wave,.doublePulse,.singlePulse,.ramp,.beacon,.steady,.lighthouse,.echo,.candlelight,.ripple,.slowFade,.twinWave]
     var id: String { rawValue }
     func sample(_ phase: Double) -> Double {
         let p = phase.isFinite ? phase - floor(phase) : 0
@@ -33,6 +35,18 @@ enum PatternKind: String, Codable, CaseIterable, Identifiable {
         case .candlelight: return clamp(0.60+0.17*sin(10*Double.pi*p)+0.10*cos(18*Double.pi*p))
         case .ripple: return (0.3+0.7*p)*pow(sin(3*Double.pi*p),2)
         case .slowFade: return 1-p
+        case .aurora: return clamp(0.5+0.3*sin(2*Double.pi*p)+0.15*sin(4*Double.pi*p))
+        case .firefly: return clamp(0.08+0.8*exp(-pow((p-0.2)/0.06,2))+0.5*exp(-pow((p-0.7)/0.09,2)))
+        case .comet: return p<0.25 ? pow(p/0.25,3) : exp(-7*(p-0.25))
+        case .ocean: return clamp(0.5+0.3*sin(4*Double.pi*p)+0.15*sin(2*Double.pi*p))
+        case .tripleBeat: return [0.15,0.33,0.51].reduce(0.0) { max($0,exp(-pow((p-$1)/0.045,2))) }
+        case .zen: return 0.2+0.6*(1-cos(2*Double.pi*p))/2
+        case .staircase: return min(1,floor(p*6)/5)
+        case .afterglow: return p<0.15 ? p/0.15 : exp(-4*(p-0.15))
+        case .raindrop: return 0.9*exp(-5*(p*4).truncatingRemainder(dividingBy:1))
+        case .ember: return clamp(0.32+0.1*sin(12*Double.pi*p)+0.08*sin(26*Double.pi*p))
+        case .pendulum: return 1-abs(2*p-1)
+        case .cascade: return (1-0.8*p)*pow(sin(4*Double.pi*p),2)
         case .twinWave: return pow(sin(2*Double.pi*p),2)*(p<0.5 ? 1 : 0.55)
         }
     }
@@ -54,7 +68,8 @@ struct LightingPreset: Codable, Identifiable {
     var musicTuning: MusicTuning? = nil
     var musicStyle: String? = nil
     var followScreen: Bool? = nil
-    var valid: Bool { (musicTuning?.valid ?? true) && (musicStyle.map { MusicStyle(rawValue:$0) != nil } ?? true) && (patternPeak.map { (0.05...1).contains($0) } ?? true) && (morseMessage.map { MorseMessage($0) != nil } ?? true) && (morseUnit.map { (0.60...1.50).contains($0) } ?? true) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
+    var breathTiming: BreathTiming? = nil
+    var valid: Bool { (breathTiming?.valid ?? true) && (musicTuning?.valid ?? true) && (musicStyle.map { MusicStyle(rawValue:$0) != nil } ?? true) && (patternPeak.map { (0.05...1).contains($0) } ?? true) && (morseMessage.map { MorseMessage($0) != nil } ?? true) && (morseUnit.map { (0.60...1.50).contains($0) } ?? true) && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 80 && (0.05...1).contains(brightness) && (2...15).contains(duration) && (0.02...1).contains(minimum) && (3...10).contains(period) && (0.1...1).contains(intensity) }
 }
 func migrateLightingMode(_ raw: String) -> String {
     ["Agents", "Smart", "Automatic", "Native recovery"].contains(raw) ? "Steady" : raw
@@ -167,5 +182,5 @@ func defaultLoginAction(installed: Bool, handled: Bool, state: LoginRegistration
 
 // Only modes with actual editable parameters get a customization button.
 func hasLightingEditor(_ mode: String) -> Bool {
-    ["Breathe", "Music", "Pattern", "Focus", "Notifications", "Countdown", "Morse Code"].contains(mode)
+    ["Breathe", "Music", "Pattern", "Focus", "Notifications", "Countdown", "Morse Code", "Battery", "Charging", "Heartbeat", "Mic"].contains(mode)
 }

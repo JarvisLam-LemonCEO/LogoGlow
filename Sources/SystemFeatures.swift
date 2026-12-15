@@ -7,12 +7,13 @@ struct PowerSnapshot {
     var plugged = false
     var charging = false
     var sourceKnown = false
+    var fullyCharged = false
     static func read() -> PowerSnapshot {
         guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(), let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return .init() }
         for source in sources {
             guard let d = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String:Any], d["Type"] as? String == "InternalBattery" else { continue }
             let source = d["Power Source State"] as? String
-            return .init(plugged: source == "AC Power", charging: (d["Is Charging"] as? NSNumber)?.boolValue ?? false, sourceKnown: source == "AC Power" || source == "Battery Power")
+            return .init(plugged: source == "AC Power", charging: (d["Is Charging"] as? NSNumber)?.boolValue ?? false, sourceKnown: source == "AC Power" || source == "Battery Power", fullyCharged: (d["Is Charged"] as? NSNumber)?.boolValue ?? false)
         }
         return .init()
     }

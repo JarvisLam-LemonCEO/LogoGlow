@@ -1,0 +1,2 @@
+"NSAudioCaptureUsageDescription" = "LogoGlow 在本机分析系统音频，以在音乐模式中呈现标志动画。";
+"NSMicrophoneUsageDescription" = "LogoGlow 使用环境音量呈现麦克风模式的标志动画。不会录制、保存或传输音频。";

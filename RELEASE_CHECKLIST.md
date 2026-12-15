@@ -1,8 +1,8 @@
-# v2.2.7 acceptance checks (macOS required)
+# v2.3.0 acceptance checks (macOS required)
 
 - [ ] Main brightness slider: verify no dotted tick marks in light and dark appearance, drag smoothly, and verify follow-screen and disabled states.
 - [ ] Build the ordinary DMG on Apple Silicon and install in Applications; check left-click popover, right-click menu, all icon choices and menu scrolling.
-- [ ] Verify all 13 pattern waveforms on the LED and notification/Welcome/Lock/Countdown selectors.
+- [ ] Verify all 25 pattern waveforms on the LED and Welcome/Lock/Countdown selectors; verify Notifications retains its original 14 choices.
 - [ ] Verify night cap overnight and restoration, lock/unlock and lid-open welcome, countdown completion and pause/resume including sleep and explicit Off.
 - [ ] Verify Music Core Audio grant, band meters, estimated BPM, band gains, delay and silence handling (minimum PWM is not fully off).
 - [ ] Verify three languages, profile application, preference import/reset, first-launch tutorial, hotkey collisions and permissions remain separate.
@@ -146,3 +146,13 @@ Distribution gate: Developer ID signing and notarization for public release, or 
 - Check main brightness in Full and Compact; no gray ticks under the track.
 - Open Breathe, Music (including advanced), Morse Code, Pattern, Notifications, Night Mode, Welcome Light and Lock Light. Every slider must have a clean track and no tick marks.
 - Verify minimum, maximum, original step increments, labels and saved values. Confirm disabled brightness while following the screen remains unchanged.
+
+## v2.3.0 native acceptance checks
+- Build on macOS and verify all twelve new waveforms in upgraded pattern pickers (Notifications unchanged).
+- Play a known tone/song, check FFT and beat response; verify CPU load and permissions.
+- Test Mic gate/gain/response, heartbeat BPM and three breathing phases.
+- Test battery curve at known charge, charging/charged/paused power states.
+- Test sleep preview and lid lighting on a ventilated desk; retain the 30-minute lease, minimum 20% battery, thermal cut-off and 45% Sleep Light ceiling.
+- Test Pomodoro work/break transitions, cancellation, countdown pause/resume/restart, preset saving and switching modes.
+- Test startup/unlock/lid patterns and unchanged local notification signals.
+- Test Chinese editors, no tick marks, Full/Compact menu, drag reordering, preference export/import, stable manifest-based updates.

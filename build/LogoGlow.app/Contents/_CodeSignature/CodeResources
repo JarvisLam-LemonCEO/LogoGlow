@@ -10,8 +10,44 @@
 		</data>
 		<key>Resources/logoglowctl.py</key>
 		<data>
-		5FbDdty8pEMBKxd4iN5+g26hnPo=
+		utOnoUVGY83IdR1VLOVWK9aVRFk=
 		</data>
+		<key>Resources/zh-Hans.lproj/InfoPlist.strings</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			+M63CQt6Wrne4QX+Yb0WBwwF3Bs=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hans.lproj/Localizable.strings</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			B1djlVnf5tZUDgvlLYxdMUZKGMU=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hant.lproj/InfoPlist.strings</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			9BgIA3D/Wfs5dKpe81iqV3tDRg8=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hant.lproj/Localizable.strings</key>
+		<dict>
+			<key>hash</key>
+			<data>
+			oGj4JJ/9U8fg2CzpdYth3mBy4BM=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
 	</dict>
 	<key>files2</key>
 	<dict>
@@ -35,8 +71,44 @@
 		<dict>
 			<key>hash2</key>
 			<data>
-			HCpP/WRCNGo215UMUAvCLbVAIkx9wyGEwbs/fleIOyU=
+			MKhyDNypqkL3VwSfcco6Wn7xXzXJXWic8SheX3s0yjg=
 			</data>
+		</dict>
+		<key>Resources/zh-Hans.lproj/InfoPlist.strings</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			WDrlqR6PxjfvRpD7xrjZgndDGRB2IvTQ0Sed59vSFok=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hans.lproj/Localizable.strings</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			mKfDQ4lLmmby9FVlgm77sIB6ai/Ld4M7Cm9UsgcK9Kg=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hant.lproj/InfoPlist.strings</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			m/nEiaZ34ywjL2vzy+oM4M7igiMzYaK/rv3wc97cDaQ=
+			</data>
+			<key>optional</key>
+			<true/>
+		</dict>
+		<key>Resources/zh-Hant.lproj/Localizable.strings</key>
+		<dict>
+			<key>hash2</key>
+			<data>
+			7TLWY9cpIg+dnSBAKD8zU/kCRJvKHTo6JQVNwyR1W34=
+			</data>
+			<key>optional</key>
+			<true/>
 		</dict>
 	</dict>
 	<key>rules</key>

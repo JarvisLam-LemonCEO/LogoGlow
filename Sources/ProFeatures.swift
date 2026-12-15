@@ -139,6 +139,8 @@ func guideSearchMatches(_ query: String, fields: [String]) -> Bool {
 }
 
 struct ProPreferences: Codable {
+    var modeUpgrades: ModeUpgrades? = nil
+    var upgrades: ModeUpgrades { get { modeUpgrades ?? ModeUpgrades() } set { modeUpgrades=newValue } }
     var menuDensity: MainMenuDensity? = nil
     var mainMenu: MainMenuLayout? = nil
     var compactMenu: MainMenuLayout? = nil
@@ -150,7 +152,7 @@ struct ProPreferences: Codable {
     var countdownDuration: CountdownDuration { CountdownDuration(savedMinutes:countdownMinutes) }
     var language = AppLanguage.system, menuSymbol = MenuSymbol.led, shortcut = ShortcutKey.l
     var tuning = MusicTuning(), musicPresets: [MusicPreset] = []
-    var valid: Bool { (mainMenu?.valid ?? true) && (compactMenu?.valid ?? true) && (0...23).contains(nightStart) && (0...23).contains(nightEnd) && (0.02...1).contains(nightLevel) && (2...10).contains(welcomeSeconds) && (0.02...1).contains(lockLevel) && (0...Double(CountdownDuration.maximumSeconds)/60).contains(countdownMinutes) && tuning.valid && musicPresets.count<=50 && musicPresets.allSatisfy(\.valid) }
+    var valid: Bool { (modeUpgrades?.valid ?? true) && (mainMenu?.valid ?? true) && (compactMenu?.valid ?? true) && (0...23).contains(nightStart) && (0...23).contains(nightEnd) && (0.02...1).contains(nightLevel) && (2...10).contains(welcomeSeconds) && (0.02...1).contains(lockLevel) && (0...Double(CountdownDuration.maximumSeconds)/60).contains(countdownMinutes) && tuning.valid && musicPresets.count<=50 && musicPresets.allSatisfy(\.valid) }
 }
 func isNightHour(_ hour: Int, start: Int, end: Int) -> Bool {
     guard start != end else { return false }; return start < end ? hour >= start && hour < end : hour >= start || hour < end

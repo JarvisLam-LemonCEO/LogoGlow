@@ -30,6 +30,7 @@ class Helpers(unittest.TestCase):
         self.run_script('logoglowctl.py','mode','Morse Code')
         for mode in ['Agents','Smart','Automatic','Native recovery']:
             self.run_script('logoglowctl.py','mode',mode,ok=False)
+
 class Localization(unittest.TestCase):
     def test_language_keys(self):
         import re
