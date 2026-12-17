@@ -9,9 +9,15 @@
 <p align="center">
   <a href="https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest">Download</a> · <a href="#app-functions">Features</a> · <a href="#screenshots">Screenshots</a> · <a href="#personalize-your-menu">Personalization</a> · <a href="#checking-for-updates">Updates</a> · <a href="#music-permission-troubleshooting">Troubleshooting</a>
 </p>
-<p align="center"><strong>v2.3.0</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
+<p align="center"><strong>v2.3.1</strong> · macOS 14.2+ · Apple Silicon / compatible illuminated-logo hardware · Free, no subscription</p>
 
 > **Release candidate:** LogoGlow uses undocumented CoreBrightness and lid-control interfaces. The screenshots show the actual v2.3.0 interface, not proof that every physical lighting mode works on every Mac. Music permissions, LED behavior, standalone closed-lid operation and DMG installation require hardware validation. LogoGlow is independent and is not affiliated with Apple or Backglow.
+
+## What's new in LogoGlow v2.3.1
+
+- Added a temporary hardware-off guard for normal closed-lid lighting and sleep. When both lid-lighting options are off, a background wake does not authorize lighting.
+- Removed closed-lid brightening/reset commands during cleanup; the selected mode is retained and resumes after a confirmed open lid and awake built-in display.
+- Added lid/sleep diagnostics and portable regression tests. No keep-awake assertion is added for normal lighting. Physical verification is still required.
 
 ## What's new in LogoGlow v2.3.0
 
@@ -54,7 +60,7 @@ Open each mode using its sliders icon. The new settings are included in the pref
 
 ### Install the DMG
 
-1. Open the [**Releases** page](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases) and download `LogoGlow-2.3.0-arm64.dmg` if published.
+1. Open the [**Releases** page](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases) and download `LogoGlow-2.3.1-arm64.dmg` if published.
 2. Open the disk image and drag LogoGlow into **Applications**. Quit any previous version first.
 3. Launch LogoGlow and click the filled lightbulb icon in the menu bar.
 4. Enable the master switch and choose a lighting mode. Click **?** for the built-in Mode Guide.
@@ -169,11 +175,11 @@ The checker prefers the small [release information file](https://github.com/Jarv
 
 Build and test on a compatible Mac, then run `bash package.sh && open dist`. Attach **all three** generated files to the same GitHub release:
 
-- `LogoGlow-2.3.0-arm64.dmg` — Apple Silicon installer.
-- `LogoGlow-2.3.0-arm64.dmg.sha256` — checksum.
+- `LogoGlow-2.3.1-arm64.dmg` — Apple Silicon installer.
+- `LogoGlow-2.3.1-arm64.dmg.sha256` — checksum.
 - `LogoGlow-update.json` — version, installer information and in-app release notes. Keep this filename unchanged.
 
-Edit `release-notes.md` before packaging. Use the matching tag `v2.3.0`, publish as a regular release only after testing, and select **Set as latest release**. The manifest describes the intended installer; it is not a cryptographic signature or independent proof of upload. The repository address is already configured for the default build. GitHub CLI is not needed.
+Edit `release-notes.md` before packaging. Use the matching tag `v2.3.1`, publish as a regular release only after testing, and select **Set as latest release**. The manifest describes the intended installer; it is not a cryptographic signature or independent proof of upload. The repository address is already configured for the default build. GitHub CLI is not needed.
 
 ## Detailed documentation
 
@@ -381,7 +387,7 @@ The script signs the helper, app and DMG, submits the DMG, staples and validates
 ## Build and install on your Mac
 
 1. Quit previous LogoGlow and any other logo utility. Select Automatic first if the old app is holding a fade. Avoid running two controllers together.
-2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v2.3.0` folder onto Terminal, then press Return.
+2. Extract the ZIP, type `cd ` in Terminal, drag the extracted `LogoGlow-v2.3.1` folder onto Terminal, then press Return.
 3. Install Apple command-line tools if not already installed: `xcode-select --install`.
 4. Build and open:
 
@@ -393,7 +399,7 @@ For a drag-and-drop DMG instead:
 
 ```sh
 bash package.sh
-open dist/LogoGlow-2.3.0-$(uname -m).dmg
+open dist/LogoGlow-2.3.1-$(uname -m).dmg
 ```
 
 Drag LogoGlow into Applications and replace an older copy after quitting it. The build is native to the Mac's architecture, with local ad-hoc signing (not Developer ID signed/notarized). No actual macOS binary or DMG is included in the ZIP. Do not disable Gatekeeper or SIP. The app declares macOS 14.2 as its minimum deployment version, but physical effects require compatible hardware and the relevant private API. If the compiler reports an error, preserve the complete Terminal output for debugging.

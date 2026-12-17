@@ -9,9 +9,9 @@ ln -s /Applications "$stage/Applications"
 cp README.md "$stage/Read Me.md"
 cp -R docs "$stage/docs"
 mkdir -p dist
-hdiutil create -volname LogoGlow -srcfolder "$stage" -format UDZO -ov "dist/LogoGlow-2.3.0-$(uname -m).dmg"
-hdiutil verify "dist/LogoGlow-2.3.0-$(uname -m).dmg"
-dmg="dist/LogoGlow-2.3.0-$(uname -m).dmg"
+hdiutil create -volname LogoGlow -srcfolder "$stage" -format UDZO -ov "dist/LogoGlow-2.3.1-$(uname -m).dmg"
+hdiutil verify "dist/LogoGlow-2.3.1-$(uname -m).dmg"
+dmg="dist/LogoGlow-2.3.1-$(uname -m).dmg"
 if [[ "${LOGOGLOW_SIGN_IDENTITY:--}" != "-" ]]; then
     codesign --force --timestamp --sign "$LOGOGLOW_SIGN_IDENTITY" "$dmg"
     codesign --verify --strict "$dmg"

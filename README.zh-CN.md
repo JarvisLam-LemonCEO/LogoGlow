@@ -6,9 +6,15 @@
 <p align="center">原生 macOS 菜单栏灯光控制工具，提供可自订的灯光效果、音频感应及手动亮度控制。</p>
 <p align="center"><a href="README.md">English</a> · <a href="README.zh-TW.md">繁體中文</a> · <strong>简体中文</strong></p>
 <p align="center"><a href="https://github.com/JarvisLam-LemonCEO/LogoGlow/releases/latest">下载</a> · <a href="#functions">功能</a> · <a href="#gallery">画面截图</a> · <a href="#personalize">个人化</a> · <a href="#updates">更新</a> · <a href="#troubleshooting">故障排除</a></p>
-<p align="center"><strong>v2.3.0</strong> · macOS 14.2+ · Apple Silicon／相容的发光标志硬件 · 免费，无订阅</p>
+<p align="center"><strong>v2.3.1</strong> · macOS 14.2+ · Apple Silicon／相容的发光标志硬件 · 免费，无订阅</p>
 
 > **候选发行版本：** LogoGlow 使用未公开的 CoreBrightness 与上盖控制介面。截图为实际 v2.3.0 界面，并不代表所有实体灯光模式都能在每部 Mac 上运作。音乐权限、LED 行为、无外接屏幕的合盖操作及 DMG 安装仍需硬件验证。LogoGlow 为独立专案，与 Apple 或 Backglow 无隶属关系。
+
+## v2.3.1 修复
+
+- 新增合盖与睡眠的临时硬件关灯保护。两项合盖灯光功能均关闭时，后台唤醒不会授权亮灯。
+- 移除合盖清理时的增亮指令，保留已选模式，确认开盖及内置屏幕唤醒后才恢复。
+- 新增上盖及睡眠诊断与回归测试；普通灯光模式不会新增保持唤醒的请求。仍需在实体 Mac 上验证。
 
 ## v2.3.0 新功能
 
@@ -49,7 +55,7 @@
 
 ### 使用 DMG 安装
 
-1. 前往 [**Releases 发行页面**](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases)，如已发布，下载 `LogoGlow-2.3.0-arm64.dmg`。
+1. 前往 [**Releases 发行页面**](https://github.com/JarvisLam-LemonCEO/LogoGlow/releases)，如已发布，下载 `LogoGlow-2.3.1-arm64.dmg`。
 2. 先结束旧版 LogoGlow，再开启磁碟映像文件，将 LogoGlow 拖动至「应用程序」文件夹。
 3. 启动 LogoGlow，点选菜单栏中的实心灯泡图标。
 4. 开启主电源开关并选择灯光模式。按 **?** 开启内建模式指南。
@@ -172,11 +178,11 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 
 在相容 Mac 构建及测试，执行 `bash package.sh && open dist`，将以下**三个文件**附加到同一个 GitHub Release：
 
-- `LogoGlow-2.3.0-arm64.dmg` — Apple Silicon 安装档。
-- `LogoGlow-2.3.0-arm64.dmg.sha256` — 校验和。
+- `LogoGlow-2.3.1-arm64.dmg` — Apple Silicon 安装档。
+- `LogoGlow-2.3.1-arm64.dmg.sha256` — 校验和。
 - `LogoGlow-update.json` — 版本、安装档信息及应用程序内发行说明；不可更改档名。
 
-打包前编辑 `release-notes.md`。使用相符标签 `v2.3.0`，完成测试后才以正式版本发布，并选择 **Set as latest release**。信息档描述预定的安装档，并非加密签章或已上传的独立证明。预设构建已包含仓库地址，无需 GitHub CLI。
+打包前编辑 `release-notes.md`。使用相符标签 `v2.3.1`，完成测试后才以正式版本发布，并选择 **Set as latest release**。信息档描述预定的安装档，并非加密签章或已上传的独立证明。预设构建已包含仓库地址，无需 GitHub CLI。
 
 ## 详细文件及版本沿革
 
@@ -258,7 +264,7 @@ LogoGlow 提供一个主电源开关、独立亮度滑块，以及简洁的互�
 ## 在 Mac 上构建及安装
 
 1. 结束旧版 LogoGlow 及其他标志控制工具。如果旧应用程序仍控制淡入淡出，可先使用其 Automatic 模式。避免同时运行两个控制器。
-2. 解压缩 ZIP，在终端输入 `cd `，把 `LogoGlow-v2.3.0` 文件夹拖进终端，再按 Return。
+2. 解压缩 ZIP，在终端输入 `cd `，把 `LogoGlow-v2.3.1` 文件夹拖进终端，再按 Return。
 3. 如未安装 Apple 命令行工具，执行 `xcode-select --install`。
 4. 构建并开启：
 
@@ -270,7 +276,7 @@ bash build.sh && open build/LogoGlow.app
 
 ```sh
 bash package.sh
-open dist/LogoGlow-2.3.0-$(uname -m).dmg
+open dist/LogoGlow-2.3.1-$(uname -m).dmg
 ```
 
 结束旧版后拖动至应用程序文件夹取代。依 Mac 架构原生构建，采用本机 ad-hoc 签署，非 Developer ID 签署或公证。ZIP 不包含实际 macOS 执行档或 DMG。请勿停用 Gatekeeper 或 SIP。最低部署版本为 macOS 14.2，实体效果需要相容硬件与私有 API。如编译失败，保留完整终端输出。
