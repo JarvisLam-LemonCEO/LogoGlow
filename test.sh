@@ -8,5 +8,5 @@ swiftc Sources/ModeUpgrades.swift Sources/LightingCore.swift Sources/MorseCode.s
 python3 Tests/test.py
 swiftc -frontend -parse Sources/*.swift
 for script in build.sh package.sh notarize.sh; do bash -n "$script"; done
-python3 -c 'import plistlib; d=plistlib.load(open("Info.plist","rb")); assert d["CFBundleShortVersionString"]=="2.3.1"'
+python3 -c 'import plistlib; d=plistlib.load(open("Info.plist","rb")); assert d["CFBundleShortVersionString"]=="2.3.0"'
 echo "Portable validation passed. macOS SDK build and hardware checks are separate."
